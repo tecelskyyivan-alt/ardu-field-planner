@@ -1738,6 +1738,8 @@
   function enUnits(v) {
     if (v == null) return v;
     return String(v)
+      .replace(/ м\/с/g, " m/s").replace(/ дБм/g, " dBm").replace(/([\d?]) сат(?![а-яіїєґ'А-ЯІЇЄҐ])/g, "$1 sats")
+      .replace(/(\d) В(?![а-яіїєґ'А-ЯІЇЄҐ])/g, "$1 V")
       .replace(/ га/g, " ha").replace(/ км/g, " km").replace(/ л(?![а-яіїєґ'А-ЯІЇЄҐ])/g, " l")
       .replace(/ хв/g, " min").replace(/ с(?![а-яіїєґ'А-ЯІЇЄҐ])/g, " s")
       .replace(/ м(?![а-яіїєґ'А-ЯІЇЄҐ])/g, " m").replace(/ \(авто\)/g, " (auto)");
@@ -4050,7 +4052,7 @@
   }
 
   function fixName(f) {
-    return ({ 0: "немає", 1: "немає", 2: "2D", 3: "3D", 4: "DGPS", 5: "RTK-float", 6: "RTK-fix" })[f] || "?";
+    return ({ 0: t("немає"), 1: t("немає"), 2: "2D", 3: "3D", 4: "DGPS", 5: "RTK-float", 6: "RTK-fix" })[f] || "?";
   }
 
   let _seenBoots = 0;
@@ -4155,17 +4157,16 @@
       && Math.abs(s.lat) <= 85 && Math.abs(s.lon) <= 180
       && !(Math.abs(s.lat) < 0.01 && Math.abs(s.lon) < 0.01));
 
-    let raw = "ok", reason = "Сигнал у нормі";
+    let raw = "ok", reason = t("Сигнал у нормі");
     // ---- JAMMING (signal lost / starved) — only meaningful once we HAD a fix ----
     if (gpsGuard.hadFix && (fix == null || fix < 3)) {
       raw = "jam"; reason = t("GPS втрачено (немає 3D-фіксу) — ймовірне глушіння");
     } else if (gpsGuard.hadFix && fix != null && fix >= 3 && sats != null && sats <= 4) {
-      raw = "jam"; reason = "Критично мало супутників (" + sats + ") — ймовірне глушіння";
+      raw = "jam"; reason = tf(t("Критично мало супутників ({0}) — ймовірне глушіння"), sats);
     } else if (hdop != null && hdop > 5) {
-      raw = "jam"; reason = "Дуже погана точність GPS (HDOP " + hdop + ") — глушіння/перешкоди";
+      raw = "jam"; reason = tf(t("Дуже погана точність GPS (HDOP {0}) — глушіння/перешкоди"), hdop);
     } else if ((fix != null && fix >= 3 && sats != null && sats < 7) || (hdop != null && hdop > 2.5)) {
-      raw = "warn"; reason = "Слабкий сигнал (супутників " + (sats == null ? "?" : sats)
-        + ", HDOP " + (hdop == null ? "?" : hdop) + ")";
+      raw = "warn"; reason = tf(t("Слабкий сигнал (супутників {0}, HDOP {1})"), sats == null ? "?" : sats, hdop == null ? "?" : hdop);
     }
     // ---- SPOOFING (position jumps faster than the drone can possibly move) ----
     if (validPos) {
@@ -4180,9 +4181,8 @@
           // A genuine fix can't outrun the reported speed by much (allow noise + lag).
           if (dist > 25 && implied > repV * 3 + 8) {
             raw = "spoof";
-            reason = "Стрибок позиції " + Math.round(dist) + " м за " + dt.toFixed(1)
-              + "с (≈" + Math.round(implied) + " м/с) при швидкості " + repV.toFixed(0)
-              + " м/с — підозра на СПУФІНГ";
+            reason = tf(t("Стрибок позиції {0} м за {1} с (≈{2} м/с) при швидкості {3} м/с — підозра на СПУФІНГ"),
+              Math.round(dist), dt.toFixed(1), Math.round(implied), repV.toFixed(0));
           }
           gpsGuard.lastLat = s.lat; gpsGuard.lastLon = s.lon; gpsGuard.lastT = now;
         }
@@ -4201,7 +4201,7 @@
     else gpsGuard.threatSince = 0;
     let level = raw;
     if (rawThreat && (Date.now() - gpsGuard.threatSince) < 3000) {
-      level = "warn"; reason = "Перевіряю сигнал GPS…";   // suspected, not yet confirmed
+      level = "warn"; reason = t("Перевіряю сигнал GPS…");   // suspected, not yet confirmed
     }
 
     const threat = (level === "jam" || level === "spoof");
@@ -4247,11 +4247,11 @@
   }
 
   const GPS_GUARD_LABELS = {
-    off:    ["#6b7280", "Захист вимкнено"],
-    nolink: ["#6b7280", "Немає звʼязку з дроном"],
-    init:   ["#6b7280", "Очікую фікс GPS…"],
+    off:    ["#6b7280", t("Захист вимкнено")],
+    nolink: ["#6b7280", t("Немає звʼязку з дроном")],
+    init:   ["#6b7280", t("Очікую фікс GPS…")],
     ok:     ["#3fb27f", t("GPS у нормі")],
-    warn:   ["#ffd166", "Слабкий сигнал GPS"],
+    warn:   ["#ffd166", t("Слабкий сигнал GPS")],
     jam:    ["#ff3b30", t("ГЛУШІННЯ GPS")],
     spoof:  ["#ff3b30", t("СПУФІНГ GPS")],
   };
@@ -4262,7 +4262,7 @@
     const color = base[0], label = base[1];
     const detail = (lvl === "warn" || lvl === "jam" || lvl === "spoof") ? gpsGuard.reason : "";
     const detText = (lvl === "ok" && mavConnected)
-      ? ("фікс " + (gpsGuard.level === "ok" ? "3D" : "?") + ", супутників " + (lastStatus && lastStatus.sats != null ? lastStatus.sats : "?")
+      ? (tf(t("фікс {0}, супутників {1}"), gpsGuard.level === "ok" ? "3D" : "?", lastStatus && lastStatus.sats != null ? lastStatus.sats : "?")
          + (lastStatus && lastStatus.hdop != null ? ", HDOP " + lastStatus.hdop : ""))
       : detail;
     const showBanner = gpsGuard.enabled && (lvl === "jam" || lvl === "spoof") && !gpsGuard.acked;
@@ -4559,7 +4559,7 @@
     flightSummaries.push(flogSummary(rec));
     scheduleAutoSync("flight");      // #10: opt-in backup-sync — a finished flight is worth protecting
     const mins = Math.round(actual_duration / 60);
-    setMsg(`Політ записано (${mins} хв${rec.partial ? ", частковий" : ""}). Оцінки часу відкалібруються.`, "ok");
+    setMsg(tf(rec.partial ? t("Політ записано ({0} хв, частковий). Оцінки часу відкалібруються.") : t("Політ записано ({0} хв). Оцінки часу відкалібруються."), mins), "ok");
   }
   // #8: credit a finished flight to its field's cycle counters. Field is the one snapshotted
   // at ARM time (fr.work.field), not currentFieldName (which may change between upload and disarm).
@@ -4609,7 +4609,7 @@
     const all = await flogAll();
     if (!all.length) { setMsg(t("Журнал польотів порожній — ще не було записаних вильотів."), null); return; }
     await downloadBlob(`flightlog_${all.length}.json`, "application/json", JSON.stringify(all, null, 2));
-    setMsg(`Журнал експортовано (${all.length} вильотів).`, "ok");
+    setMsg(tf(t("Журнал експортовано ({0} вильотів)."), all.length), "ok");
   });
   // Work records -> CSV (date/field/area/time/battery…), one row per logged flight.
   function csvCell(v) {
@@ -4630,7 +4630,7 @@
     const all = await flogAll();
     if (!all.length) { setMsg(t("Журнал польотів порожній."), null); return; }
     await downloadBlob(`worklog_${all.length}.csv`, "text/csv;charset=utf-8", flightsToCsv(all));
-    setMsg(`Записи робіт експортовано (${all.length}) у CSV.`, "ok");
+    setMsg(tf(t("Записи робіт експортовано ({0}) у CSV."), all.length), "ok");
   });
 
   // HUD rows are built ONCE and then updated value-by-value (textContent), instead
@@ -4638,11 +4638,11 @@
   // steady DOM churn / layout cost during flight on phones. The untrusted fields
   // (mode, last_text) go through textContent, so escaping is intrinsic.
   const HUD_ROWS = [
-    ["link", "Лінк"], ["mode", "Режим"], ["armed", "Стан"], ["gps", "GPS"],
-    ["diag", "Телеметрія"],
-    ["battery", t("Батарея")], ["alt", "Висота"], ["speed", "Швидкість"], ["wp", "Точка"],
-    ["progress", "Прогрес"], ["tonext", "До точки"], ["remaining", "Лишилось"],
-    ["eta", "ETA"], ["finish", "До завершення"], ["land", "До посадки"], ["message", "Повідомл."],
+    ["link", t("Лінк")], ["mode", t("Режим")], ["armed", t("Стан")], ["gps", "GPS"],
+    ["diag", t("Телеметрія")],
+    ["battery", t("Батарея")], ["alt", t("Висота")], ["speed", t("Швидкість")], ["wp", t("Точка")],
+    ["progress", t("Прогрес")], ["tonext", t("До точки")], ["remaining", t("Лишилось")],
+    ["eta", "ETA"], ["finish", t("До завершення")], ["land", t("До посадки")], ["message", t("Повідомл.")],
     ["vio", "VIO"], ["violog", t("Журнал VIO")], ["crossing", t("Поправки")],
   ];
   let _hud = null;
@@ -4668,7 +4668,7 @@
     const prev = o.last[key];
     if (prev && prev.t === text && prev.c === color) return;
     o.last[key] = { t: text, c: color };
-    el.textContent = text;
+    el.textContent = LANG === "en" && typeof text === "string" ? enUnits(text) : text;
     if (color !== undefined) el.style.color = color || "";
   }
   function mavOverlayRender(s, p) {
@@ -4714,6 +4714,7 @@
     if (!r) return;
     if (r.lastShow !== show) { r.el.style.display = show ? "" : "none"; r.lastShow = show; }   // diff (#6)
     if (!show) return;
+    if (LANG === "en" && typeof value === "string") value = enUnits(value);
     if (r.val.textContent !== value) r.val.textContent = value;   // textContent = intrinsic escaping
     const c = color || "";
     if (r.lastColor !== c) { r.val.style.color = c; r.lastColor = c; }   // diff colour writes (#6)
@@ -4738,9 +4739,9 @@
     let diag = "", diagColor = null;
     if (s.connected) {
       const noStreams = s.lat == null && s.fix_type == null && s.battery_v == null && s.groundspeed == null;
-      if (noStreams) { diag = "лише heartbeat — потоки не йдуть (канал/ціль?)"; diagColor = "#ff7b72"; }
-      else if (s.fix_type === 0 || s.fix_type === 1) { diag = "потоки йдуть, але GPS без фіксу — під небо"; diagColor = "#e3b341"; }
-      else if (s.fix_type >= 2) { diag = "телеметрія + GPS"; diagColor = "#5fd3a3"; }
+      if (noStreams) { diag = t("лише heartbeat — потоки не йдуть (канал/ціль?)"); diagColor = "#ff7b72"; }
+      else if (s.fix_type === 0 || s.fix_type === 1) { diag = t("потоки йдуть, але GPS без фіксу — під небо"); diagColor = "#e3b341"; }
+      else if (s.fix_type >= 2) { diag = t("телеметрія + GPS"); diagColor = "#5fd3a3"; }
     }
     hudSet(rows, "diag", diag, diagColor, !!diag);
     hudSet(rows, "battery", s.battery_v != null
@@ -4881,9 +4882,9 @@
     const lead = Math.max(2, total - n - flownTail - (flownSplicePost || 0));
     let phase = "", targetIdx;
     if (c < lead) {                              // pre-AUTO / takeoff
-      targetIdx = homeOffset; phase = "зліт";
+      targetIdx = homeOffset; phase = t("зліт");
     } else if (flownHasRtl && flownHome && c >= lead + n) {
-      targetIdx = visited.length - 1; phase = "повертається додому";
+      targetIdx = visited.length - 1; phase = t("повертається додому");
     } else {
       targetIdx = homeOffset + (c - lead);       // coverage waypoint
     }
@@ -5192,7 +5193,7 @@
         verify: ($("mav-verify-fast") && $("mav-verify-fast").checked) ? "count" : "full",
       });
       appLog("[resume] результат заливки: " + JSON.stringify(r && { ok: r.ok, count: r.count, error: r.error }));
-      if (!r || !r.ok) { setMsg((r && r.error) || "Не вдалося залити залишок.", "error"); return; }
+      if (!r || !r.ok) { setMsg((r && r.error) || t("Не вдалося залити залишок."), "error"); return; }
       // Тепер у дроні саме залишок: план на карті і «залито» — це він.
       lastRoute = rem.rest.slice();
       flownRoute = upRest.slice();
@@ -5215,8 +5216,8 @@
       updateMissionStatus();
       const air = lastStatus && lastStatus.alt_rel != null && lastStatus.alt_rel > 1.5;
       const tail = air
-        ? "Натисни «Старт місії» — дрон підніметься вертикально на задану висоту і продовжить."
-        : "Увімкни мотори і натисни «Старт місії» — дрон злетить на задану висоту і продовжить.";
+        ? t("Натисни «Старт місії» — дрон підніметься вертикально на задану висоту і продовжить.")
+        : t("Увімкни мотори і натисни «Старт місії» — дрон злетить на задану висоту і продовжить.");
       const rv = r.verify;
       // tf()'s {0}/{1} template pattern (matching the full-upload verdicts above) instead of
       // building the string by concatenation — setMsg's whole-string t() lookup can never
@@ -5229,7 +5230,7 @@
         setMsg(tf(t("Залишок залито ({0} пунктів), але ПЕРЕВІРКА ЧИТАННЯМ НЕ ВДАЛАСЯ ({1}) — link заслабкий."),
           r.count, rv.error || t("таймаут")) + " " + tail, "warn");
       } else {
-        setMsg(t("Залишок залито (") + r.count + " пунктів). " + tail, "ok");
+        setMsg(tf(t("Залишок залито ({0} пунктів)."), r.count) + " " + tail, "ok");
       }
     } finally {
       $("mav-start").disabled = !mavConnected;
@@ -5268,7 +5269,7 @@
   if (_pauseBtn) _pauseBtn.addEventListener("click", async () => {
     const want = !missionPaused;
     const r = await mavCommand({ action: want ? "pause" : "continue" },
-                               want ? "Пауза місії" : "Продовження місії");
+                               want ? t("Пауза місії") : t("Продовження місії"));
     if (r && r.ok) { missionPaused = want; syncPauseBtn(); }
   });
 
@@ -5289,13 +5290,13 @@
     try {
       const r = await a.mav_command(payload);
       appLog("command result: " + JSON.stringify(r && { ok: r.ok, error: r.error }));
-      if (r && r.ok) { setMsg(`${label}: виконано.`, "ok"); return r; }
+      if (r && r.ok) { setMsg(tf(t("{0}: виконано."), label), "ok"); return r; }
       // The backend already returns a plain-language reason (incl. ArduPilot's
       // STATUSTEXT), so just show it.
-      setMsg(`${label}: ${(r && r.error) || "не вдалося"}`, "error");
+      setMsg(label + ": " + ((r && r.error) || t("не вдалося")), "error");
       return r;
     } catch (e) {
-      setMsg(`${label}: помилка ${e}`, "error");
+      setMsg(tf(t("{0}: помилка {1}"), label, e), "error");
       return null;
     }
   }
@@ -5311,13 +5312,13 @@
     const m = (lastStatus && lastStatus.mode) || "";
     if (NON_ARMABLE.includes(m)) {
       setMsg(tf(t("Режим {0} не дозволяє ARM — перемикаю на GUIDED…"), m), null);
-      await mavCommand({ action: "mode", mode: "GUIDED" }, "Режим GUIDED");
+      await mavCommand({ action: "mode", mode: "GUIDED" }, tf(t("Режим {0}"), "GUIDED"));
     }
     mavCommand({ action: "arm" }, "ARM");
   });
   $("mav-disarm").addEventListener("click", () => mavCommand({ action: "disarm" }, "DISARM"));
   $("mav-set-mode").addEventListener("click", () =>
-    mavCommand({ action: "mode", mode: $("mav-mode").value }, `Режим ${$("mav-mode").value}`));
+    mavCommand({ action: "mode", mode: $("mav-mode").value }, tf(t("Режим {0}"), $("mav-mode").value)));
   $("mav-rtl").addEventListener("click", () => mavCommand({ action: "mode", mode: "RTL" }, "RTL"));
 
   // ---- export the diagnostic log -------------------------------------------
@@ -5607,14 +5608,14 @@
     if (!_isNewer(latest, APP_VERSION)) { setMsg(tf(t("У вас остання версія (v{0})."), APP_VERSION), "ok"); return; }
     // 3) Update, per platform.
     if (IS_ANDROID && window.AndroidUpdate && window.AndroidUpdate.download) {
-      setMsg(`Доступна v${latest}. Завантажую APK — встановлення почнеться автоматично, лише підтверди.`, "ok");
+      setMsg(tf(t("Доступна v{0}. Завантажую APK — встановлення почнеться автоматично, лише підтверди."), latest), "ok");
       try { window.AndroidUpdate.download(); }   // native builds the official URL itself
       catch (e) { setMsg(t("Не вдалося завантажити APK. Скачай вручну з вкладки «Додаток»."), "error"); }
       return;
     }
-    if (IS_QT) { setMsg(`Доступна v${latest}. На ПК відкрий додаток у Chrome/Edge — там завжди свіжа версія (і дрон по кабелю працює).`, "ok"); return; }
+    if (IS_QT) { setMsg(tf(t("Доступна v{0}. На ПК відкрий додаток у Chrome/Edge — там завжди свіжа версія (і дрон по кабелю працює)."), latest), "ok"); return; }
     // PWA / browser: refresh the service worker, then reload onto the new shell.
-    setMsg(`Доступна v${latest}. Оновлюю…`, "ok");
+    setMsg(tf(t("Доступна v{0}. Оновлюю…"), latest), "ok");
     try {
       const reg = navigator.serviceWorker && (await navigator.serviceWorker.getRegistration());
       if (reg) {
@@ -5857,7 +5858,7 @@
     setMsg(t("Зчитую місію з дрона…"), null);
     try {
       const r = await a.mav_download_mission();
-      if (!r || !r.ok) { setMsg(t("Не вдалося зчитати: ") + ((r && r.error) || "немає звʼязку"), "error"); return; }
+      if (!r || !r.ok) { setMsg(t("Не вдалося зчитати: ") + ((r && r.error) || t("немає звʼязку")), "error"); return; }
       const items = r.items || [];
       // Flight waypoints = NAV_WAYPOINT(16)/TAKEOFF(22) with real coords (skip
       // home seq0 and RTL which carry 0/0).
@@ -5874,8 +5875,8 @@
       }
       // Does it match the current plan?
       const flown = routeSig(flownRoute), plan = routeSig(planRoute());
-      let m = `На дроні: ${r.count} пунктів (${pts.length} точок маршруту) — показано блакитним.`;
-      if (plan && plan === flown) m = "" + m + " Збігається з планом.";
+      let m = tf(t("На дроні: {0} пунктів ({1} точок маршруту) — показано блакитним."), r.count, pts.length);
+      if (plan && plan === flown) m += t(" Збігається з планом.");
       setMsg(m, "ok");
     } catch (e) { setMsg(t("Помилка зчитування: ") + e, "error"); }
   });
@@ -5887,8 +5888,7 @@
     }
     // Don't fly a stale mission: warn hard if the plan differs from what we uploaded.
     if (routeSig(planRoute()) !== routeSig(flownRoute)) {
-      if (!confirm(t("У дроні НЕ поточний план (або місію не залито). Спершу натисни ") +
-                   "«Залити місію». Все одно запустити те, що ЗАРАЗ у дроні?")) return;
+      if (!confirm(t("У дроні НЕ поточний план (або місію не залито). Спершу натисни «Залити місію». Все одно запустити те, що ЗАРАЗ у дроні?"))) return;
     }
     // For a clean "climb straight up, then fly", the drone must start from the
     // ground — otherwise ArduCopter skips the vertical takeoff.
@@ -5903,25 +5903,22 @@
       // горизонтально. Саме цього бракувало, коли AUTO вмикали з пульта: тоді
       // ArduCopter летить прямою 3D-лінією до точки з тієї висоти, де він є.
       const where = airborne
-        ? "Дрон у повітрі: він підніметься ВЕРТИКАЛЬНО на задану висоту, а тоді полетить далі."
-        : "Дрон злетить на задану висоту і продовжить обробіток.";
-      if (confirm(t("Продовжити з місця зупинки?\n\nПройдено ") + rem.idx + " з " + rem.total +
-                  " точок. Заллю залишок (" + rem.rest.length + " точок).\n" + where +
-                  "\n\n«Скасувати» = почати поле спочатку.")) {
+        ? t("Дрон у повітрі: він підніметься ВЕРТИКАЛЬНО на задану висоту, а тоді полетить далі.")
+        : t("Дрон злетить на задану висоту і продовжить обробіток.");
+      if (confirm(tf(t("Продовжити з місця зупинки?\n\nПройдено {0} з {1} точок. Заллю залишок ({2} точок).\n{3}\n\n«Скасувати» = почати поле спочатку."), rem.idx, rem.total, rem.rest.length, where))) {
         resumeUploadRemainder(rem);
         return;
       }
       resumeClear();   // оператор обрав почати спочатку
     }
-    let warn = "Запустити місію в AUTO? Апарат полетить за маршрутом.";
+    let warn = t("Запустити місію в AUTO? Апарат полетить за маршрутом.");
     if (airborne) {
-      warn = "Дрон уже в повітрі. Місія почнеться з вертикального набору на задану " +
-             "висоту над поточною точкою, і лише тоді він піде по маршруту. Запустити?";
+      warn = t("Дрон уже в повітрі. Місія почнеться з вертикального набору на задану висоту над поточною точкою, і лише тоді він піде по маршруту. Запустити?");
     }
     if (confirm(warn)) {
       // Switch to AUTO, then start (the backend resets to the takeoff first).
-      mavCommand({ action: "mode", mode: "AUTO" }, "Режим AUTO").then(() =>
-        mavCommand({ action: "start" }, "Старт місії"));
+      mavCommand({ action: "mode", mode: "AUTO" }, tf(t("Режим {0}"), "AUTO")).then(() =>
+        mavCommand({ action: "start" }, t("Старт місії")));
     }
   });
 
@@ -6131,7 +6128,7 @@
     return L.divIcon({ className: "vio-home", iconSize: [26, 26], iconAnchor: [13, 13],
       html: '<div style="position:relative;width:26px;height:26px;border-radius:50%;' +
         'background:#1e88e5;border:2px solid #fff;color:#fff;font:bold 13px/22px sans-serif;' +
-        'text-align:center">Д' + arrow + '</div>' });
+        'text-align:center">' + (LANG === "en" ? "H" : "Д") + arrow + '</div>' });
   }
   function vioClearMap() {
     if (vioHomeMarker) { map.removeLayer(vioHomeMarker); vioHomeMarker = null; }
