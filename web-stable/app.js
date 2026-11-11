@@ -2103,17 +2103,17 @@
       }
     }
     if (!urls.length) { setMsg(t("Немає тайлів для завантаження."), "error"); return; }
-    if (urls.length > 4000 && !confirm(`Це ~${urls.length} тайлів — багато. Намалюй поле або зменши масштаб. Все одно качати?`)) return;
+    if (urls.length > 4000 && !confirm(tf(t("Це ~{0} тайлів — багато. Намалюй поле або зменши масштаб. Все одно качати?"), urls.length))) return;
     $("dl-map").disabled = true;
     let done = 0, fail = 0, i = 0;
-    setMsg(`Завантажую карту офлайн: 0/${urls.length}…`, null);
+    setMsg(tf(t("Завантажую карту офлайн: {0}/{1}…"), 0, urls.length), null);
     await new Promise((resolve) => {
       const next = () => {
         if (i >= urls.length) return;
         const u = urls[i++];
         fetch(u, { mode: "no-cors" }).catch(() => { fail++; }).finally(() => {
           done++;
-          if (done % 30 === 0) setMsg(`Завантажую карту офлайн: ${done}/${urls.length}…`, null);
+          if (done % 30 === 0) setMsg(tf(t("Завантажую карту офлайн: {0}/{1}…"), done, urls.length), null);
           if (done >= urls.length) resolve(); else next();
         });
       };
@@ -2124,8 +2124,8 @@
     // still said «збережено … Район працює без мережі», which is the opposite of true.
     const okTiles = urls.length - fail;
     if (!okTiles) setMsg(t("Карту НЕ збережено: жоден тайл не завантажився. Перевір мережу й спробуй ще раз."), "error");
-    else if (fail) setMsg(`Карту збережено частково: ${okTiles} з ${urls.length} тайлів (${fail} не вдалося). Місцями буде порожньо — повтори при кращій мережі.`, "warn");
-    else setMsg(`Карту збережено офлайн: ${urls.length} тайлів. Район працює без мережі.`, "ok");
+    else if (fail) setMsg(tf(t("Карту збережено частково: {0} з {1} тайлів ({2} не вдалося). Місцями буде порожньо — повтори при кращій мережі."), okTiles, urls.length, fail), "warn");
+    else setMsg(tf(t("Карту збережено офлайн: {0} тайлів. Район працює без мережі."), urls.length), "ok");
   }
   $("dl-map").addEventListener("click", downloadOfflineMap);
   $("clear").addEventListener("click", () => {
@@ -2168,8 +2168,8 @@
     if (exclusionEditMode) setExclusionEdit(false);   // commits nodes + clearRoute
     const n = collectExclusions().length;
     clearRoute();                                      // next build uses the saved cutouts
-    setMsg(n ? `Вирізи збережено (${n}). Зберігаються з проєктом («Зберегти»). Перебудуй маршрут.`
-             : "Немає вирізів. Намалюй виріз (Додати виріз).", n ? "ok" : null);
+    setMsg(n ? tf(t("Вирізи збережено ({0}). Зберігаються з проєктом («Зберегти»). Перебудуй маршрут."), n)
+             : t("Немає вирізів. Намалюй виріз (Додати виріз)."), n ? "ok" : null);
   });
   // ---- operator «my location» (live blue dot) + field elevation --------------
   // NOTE: no route anchor any more — «my location» and the drone marker are pure
@@ -2187,17 +2187,17 @@
       return;
     }
     const ll = pt.lat.toFixed(5) + ", " + pt.lng.toFixed(5);
-    el.textContent = "Точка зльоту (центр поля): " + ll + " · висота ґрунту…";
+    el.textContent = tf(t("Точка зльоту (центр поля): {0} · висота ґрунту…"), ll);
     const seq = ++_takeoffElevSeq;
     fetch("https://api.open-meteo.com/v1/elevation?latitude=" + pt.lat.toFixed(6) + "&longitude=" + pt.lng.toFixed(6))
       .then((r) => r.json())
       .then((j) => {
         if (seq !== _takeoffElevSeq) return;        // a newer takeoff superseded this
         const e = j && j.elevation && j.elevation[0];
-        el.textContent = "Точка зльоту (центр поля): " + ll +
-          (e != null ? " · висота ґрунту ~" + Math.round(e) + " м" : "");
+        el.textContent = e != null ? tf(t("Точка зльоту (центр поля): {0} · висота ґрунту ~{1} м"), ll, Math.round(e))
+          : tf(t("Точка зльоту (центр поля): {0}"), ll);
       })
-      .catch(() => { if (seq === _takeoffElevSeq) el.textContent = "Точка зльоту (центр поля): " + ll; });
+      .catch(() => { if (seq === _takeoffElevSeq) el.textContent = tf(t("Точка зльоту (центр поля): {0}"), ll); });
   }
   // ---- LIVE «my location»: a blue dot that follows the operator (DISPLAY ONLY,
   // does NOT affect mission building). Toggled by the «Моє місце» button.
@@ -2496,7 +2496,7 @@
       poly.on("click", (e) => {
         L.DomEvent.stop(e); clearSavedOverview();
         applyProject(r); currentFieldName = r.name || "";
-        setMsg(t("Поле «") + (r.name || t("Поле")) + "» обрано для роботи. Натисни «Побудувати маршрут».", "ok");
+        setMsg(tf(t("Поле «{0}» обрано для роботи. Натисни «Побудувати маршрут»."), r.name || t("Поле")), "ok");
       });
     });
     if (bounds) map.fitBounds(bounds, { padding: [50, 50] });
@@ -2536,8 +2536,8 @@
     let name = currentFieldName;
     if (!name) {
       const names = new Set((recs || []).map((r) => r.name));
-      let n = 1; while (names.has("Поле " + n)) n++;
-      name = "Поле " + n; currentFieldName = name;          // adopt so re-uploads UPSERT this record
+      let n = 1; while (names.has(t("Поле ") + n)) n++;
+      name = t("Поле ") + n; currentFieldName = name;          // adopt so re-uploads UPSERT this record
     }
     // Propagate the (possibly just-minted) name into the work context so a flight armed after
     // this upload — without a rebuild — credits THIS field (#8), not the stale generic "поле".
@@ -2555,8 +2555,8 @@
       appLog("promoteFieldOnUpload: currentFieldName «" + name + "» geometry doesn't match its saved record " +
              "(stale fmp_current_field after a kill/restore?) — minting a new name instead of UPSERT-clobbering it");
       const names = new Set((recs || []).map((r) => r.name));
-      let n = 1; while (names.has("Поле " + n)) n++;
-      name = "Поле " + n; currentFieldName = name;
+      let n = 1; while (names.has(t("Поле ") + n)) n++;
+      name = t("Поле ") + n; currentFieldName = name;
       if (lastWorkContext) lastWorkContext.field = name;
       prev = null;
     }
@@ -2579,8 +2579,8 @@
     let recs = await fldAll();
     if (recs === null) { const o = lpAll(); recs = Object.keys(o).map((n) => ({ name: n })); }
     const names = new Set((recs || []).map((r) => r.name));
-    let n = 1; while (names.has("Поле " + n)) n++;
-    const name = "Поле " + n;
+    let n = 1; while (names.has(t("Поле ") + n)) n++;
+    const name = t("Поле ") + n;
     const now = Date.now();
     const rec = { name, field, params: collectParams(), exclusions: collectExclusions(), hazards: collectHazards(),
       created: now, updated: now, area_ha: lastFieldAreaHa || 0,
@@ -2588,7 +2588,7 @@
     const ok = await fldPut(rec);
     if (!ok) { try { lpSave(name, rec); } catch (e) { setMsg(t("Не вдалося зберегти: ") + e, "error"); return; } }
     currentFieldName = name;
-    setMsg(`Поле збережено автоматично як «${name}» (на цьому пристрої).`, "ok");
+    setMsg(tf(t("Поле збережено автоматично як «{0}» (на цьому пристрої)."), name), "ok");
   });
 
   $("load-project").addEventListener("click", async () => {
@@ -2602,22 +2602,22 @@
       const ha = r.area_ha ? ` · ${r.area_ha} га` : "";
       const d = r.updated ? " · " + new Date(r.updated).toISOString().slice(0, 10) : "";
       const dn = +(r.done_ha) || 0, cc = r.completed_count | 0;
-      const prog = (dn > 0 || cc > 0) ? ` · зроблено ${dn.toFixed(1)} га · ×${cc}` : "";
+      const prog = (dn > 0 || cc > 0) ? tf(t(" · зроблено {0} га · ×{1}"), dn.toFixed(1), cc) : "";
       return `${i + 1}. ${r.name}${ha}${prog}${d}`;
     }).join("\n");
-    const ans = (prompt(`Поля на цьому пристрої:\n${list}\n\nНОМЕР — відкрити · «del N» — видалити · «file» — з файлу:`) || "").trim();
+    const ans = (prompt(tf(t("Поля на цьому пристрої:\n{0}\n\nНОМЕР — відкрити · «del N» — видалити · «file» — з файлу:"), list)) || "").trim();
     if (!ans) return;
     if (ans.toLowerCase() === "file") { $("load-file").click(); return; }
     const dm = ans.match(/^del\s+(\d+)$/i);
     if (dm) {
       const r = recs[+dm[1] - 1];
-      if (r) { if (!(await fldDelete(r.name))) { try { lpDelete(r.name); } catch (e) {} } setMsg(`Поле «${r.name}» видалено.`, "ok"); }
+      if (r) { if (!(await fldDelete(r.name))) { try { lpDelete(r.name); } catch (e) {} } setMsg(tf(t("Поле «{0}» видалено."), r.name), "ok"); }
       return;
     }
     const idx = parseInt(ans, 10) - 1;
     if (idx >= 0 && idx < recs.length) {
       applyProject(recs[idx]); currentFieldName = recs[idx].name;
-      setMsg(`Поле «${recs[idx].name}» завантажено.`, "ok");
+      setMsg(tf(t("Поле «{0}» завантажено."), recs[idx].name), "ok");
     } else setMsg(t("Невірний вибір."), "error");
   });
 
@@ -2677,7 +2677,7 @@
   function parseKmlContours(text) {
     const s = String(text || "").replace(/^﻿/, "").replace(/^\s+/, "");   // strip BOM + leading WS
     const doc = new DOMParser().parseFromString(s, "application/xml");
-    if (_kmlTags(doc, "parsererror").length) return { ok: false, error: "Файл не є коректним KML/XML (можливо, це KMZ-архів — розпакуй у .kml)." };
+    if (_kmlTags(doc, "parsererror").length) return { ok: false, error: t("Файл не є коректним KML/XML (можливо, це KMZ-архів — розпакуй у .kml).") };
     const out = [];
     const pms = _kmlTags(doc, "Placemark");
     const scopes = pms.length ? pms : [doc];
@@ -2704,8 +2704,8 @@
         });
       }
     });
-    if (!out.length) return { ok: false, error: "У KML не знайдено контуру (Polygon/LineString)." };
-    out.forEach((c, i) => { if (!c.name) c.name = "Контур " + (i + 1); });
+    if (!out.length) return { ok: false, error: t("У KML не знайдено контуру (Polygon/LineString).") };
+    out.forEach((c, i) => { if (!c.name) c.name = t("Контур ") + (i + 1); });
     return { ok: true, contours: out };
   }
   function _ptInRing(pt, ring) {         // ray-cast even-odd test (for union hole classification)
@@ -2724,7 +2724,7 @@
     if (!C) return { ok: false, error: t("Модуль об'єднання недоступний.") };
     let la = 0, lo = 0, n = 0;
     list.forEach((c) => c.ring.forEach((p) => { la += p.lat; lo += p.lng; n++; }));
-    if (!n) return { ok: false, error: "Порожньо." };
+    if (!n) return { ok: false, error: t("Порожньо.") };
     la /= n; lo /= n;
     const mlat = 111320, mlng = (111320 * Math.cos(la * Math.PI / 180)) || 1;
     const SC = 100, GAP = 20, D = GAP / 2;              // fill gaps (field roads) up to GAP metres
@@ -2737,7 +2737,7 @@
     let uni = new C.Paths(); cl.Execute(C.ClipType.ctUnion, uni, C.PolyFillType.pftNonZero, C.PolyFillType.pftNonZero);  // 2) union
     const co2 = new C.ClipperOffset(2, 0.25 * SC); co2.AddPaths(uni, C.JoinType.jtMiter, C.EndType.etClosedPolygon);
     let fin = new C.Paths(); co2.Execute(fin, -D * SC);             // 3) shrink back by D
-    if (!fin.length) return { ok: false, error: "Порожньо." };
+    if (!fin.length) return { ok: false, error: t("Порожньо.") };
     const outers = [], holes = [];
     fin.forEach((path) => { if (path.length >= 3) (C.Clipper.Area(path) > 0 ? outers : holes).push(toLL(path)); });
     list.forEach((c) => (c.holes || []).forEach((h) => { if (h.length >= 3) holes.push(h.slice()); }));  // keep exclusions
@@ -2800,7 +2800,7 @@
       const pb = poly.getBounds(); centers[i] = pb.getCenter();
       bounds = bounds ? bounds.extend(pb) : pb;
       (c.holes || []).forEach((h) => { if (h.length >= 3) L.polygon(h.map((p) => [p.lat, p.lng]), { color: "#ff4d4d", weight: 1.5, fillOpacity: 0.18, dashArray: "4 4", interactive: false }).addTo(importPickLayer); });
-      poly.bindTooltip("«" + esc(c.name) + "» — " + areas[i].toFixed(2) + " га · торкнись, щоб вибрати");
+      poly.bindTooltip("«" + esc(c.name) + "» — " + tf(t("{0} га · торкнись, щоб вибрати"), areas[i].toFixed(2)));
       poly.on("click", (e) => { L.DomEvent.stop(e); if (selected.has(i)) selected.delete(i); else selected.add(i); paint(i); refreshLabels(); updateBtn(); });
     });
     if (bounds) map.fitBounds(bounds, { padding: [50, 50] });
@@ -2815,7 +2815,7 @@
     b.style.cssText = "position:absolute;z-index:1000;left:50%;bottom:16px;transform:translateX(-50%);padding:12px 20px;border-radius:10px;border:none;color:#fff;font-size:15px;box-shadow:0 2px 10px rgba(0,0,0,.45);transition:opacity .15s";
     function updateBtn() {
       const n = selected.size;
-      b.textContent = n === 0 ? "Торкнись контуру на карті" : n === 1 ? "Працювати з полем" : "Об'єднати " + n + " контурів у одне";
+      b.textContent = n === 0 ? t("Торкнись контуру на карті") : n === 1 ? t("Працювати з полем") : tf(t("Об'єднати {0} контурів у одне"), n);
       b.disabled = n === 0;
       b.style.opacity = n === 0 ? "0.55" : "1";
       b.style.background = "#2d7ff9";
@@ -2825,20 +2825,20 @@
       if (!idxs.length) return;
       if (idxs.length === 1) {
         const c = contours[idxs[0]]; clearImportPick(); adoptContour(c); currentFieldName = c.name;
-        setMsg(t("Обрано «") + c.name + "». Автозбереження — при заливці в дрон.", "ok"); return;
+        setMsg(tf(t("Обрано «{0}». Автозбереження — при заливці в дрон."), c.name), "ok"); return;
       }
       if (!window.ClipperLib) { setMsg(t("Модуль об'єднання недоступний."), "error"); return; }
       const u = unionContours(idxs.map((n) => contours[n]));
       if (!u.ok) { setMsg(u.error, "error"); return; }
-      if (u.outers.length !== 1) { setMsg(t("Вибрані контури не суміжні — в одне суцільне поле не зливаються (") + u.outers.length + " окремих частин). Обери контури, що торкаються.", "error"); return; }
+      if (u.outers.length !== 1) { setMsg(tf(t("Вибрані контури не суміжні — в одне суцільне поле не зливаються ({0} окремих частин). Обери контури, що торкаються."), u.outers.length), "error"); return; }
       clearImportPick();
-      adoptContour({ name: "Об'єднане поле", ring: u.outers[0], holes: u.holes });
-      currentFieldName = "Об'єднане поле";
-      setMsg(t("Об'єднано ") + idxs.length + " контурів у одне поле.", "ok");
+      adoptContour({ name: t("Об'єднане поле"), ring: u.outers[0], holes: u.holes });
+      currentFieldName = t("Об'єднане поле");
+      setMsg(tf(t("Об'єднано {0} контурів у одне поле."), idxs.length), "ok");
     });
     map.getContainer().appendChild(b); importPickBtn = b;
     updateBtn();
-    setMsg(contours.length + " контурів у файлі — торкайся, щоб вибрати (один або кілька), далі кнопка знизу.", "ok");
+    setMsg(tf(t("{0} контурів у файлі — торкайся, щоб вибрати (один або кілька), далі кнопка знизу."), contours.length), "ok");
   }
   // ---- Recent imported KMLs: remember the last few files so re-importing is one tap
   // (the phone file picker buries KMLs deep — this saves the hunt). We store the file
@@ -2861,12 +2861,12 @@
     box.innerHTML = "";
     if (!list.length) { box.style.cssText = ""; return; }
     box.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0";
-    const lbl = document.createElement("span"); lbl.className = "hint"; lbl.textContent = "Недавні:"; lbl.style.margin = "0 2px 0 0"; box.appendChild(lbl);
+    const lbl = document.createElement("span"); lbl.className = "hint"; lbl.textContent = t("Недавні:"); lbl.style.margin = "0 2px 0 0"; box.appendChild(lbl);
     list.forEach((r) => {
       const chip = document.createElement("button");
       chip.className = "ghost"; chip.textContent = r.name;
       chip.style.cssText = "padding:4px 10px;font-size:13px;flex:0 0 auto";
-      chip.title = "Переімпортувати " + r.name;
+      chip.title = t("Переімпортувати ") + r.name;
       chip.addEventListener("click", () => importKmlText(r.text, r.name));
       box.appendChild(chip);
     });
