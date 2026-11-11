@@ -3034,11 +3034,7 @@
     const r = resumeRemaining();
     if (r) {
       el.style.display = "";
-      el.textContent = "Збережено прогрес: пройдено " + r.idx + " з " + r.total +
-        " точок. Щоб продовжити — натисни «Старт місії» ТУТ (і на землі, і в повітрі): " +
-        "додаток заллє залишок (" + r.rest.length + " точок) і дрон підніметься на задану висоту, " +
-        "перш ніж летіти далі. УВАГА: якщо просто повернути AUTO тумблером на пульті, ArduPilot " +
-        "полетить до точки навскіс з поточної висоти — саме тому продовжуй через додаток.";
+      el.textContent = tf(t("Збережено прогрес: пройдено {0} з {1} точок. Щоб продовжити — натисни «Старт місії» ТУТ (і на землі, і в повітрі): додаток заллє залишок ({2} точок) і дрон підніметься на задану висоту, перш ніж летіти далі. УВАГА: якщо просто повернути AUTO тумблером на пульті, ArduPilot полетить до точки навскіс з поточної висоти — саме тому продовжуй через додаток."), r.idx, r.total, r.rest.length);
     } else { el.style.display = "none"; }
   }
   let _resumeSavedAt = 0;
@@ -3132,10 +3128,10 @@
               ok: true,
               ports: list.map((d) => ({
                 device: String(d.id),
-                desc: `${d.name} (${d.vid}:${d.pid})${d.driver ? "" : " — драйвер невідомий"}`,
+                desc: `${d.name} (${d.vid}:${d.pid})${d.driver ? "" : t(" — драйвер невідомий")}`,
               })),
             };
-          return { ok: true, ports: [], note: "USB-пристрій не знайдено — під'єднай політник кабелем (OTG) і онови." };
+          return { ok: true, ports: [], note: t("USB-пристрій не знайдено — під'єднай політник кабелем (OTG) і онови.") };
         } catch (e) { return { ok: true, ports: [] }; }
       }
       // Desktop browser (Chrome/Edge): list the serial ports the user already
@@ -3144,7 +3140,7 @@
       if (MAV_TRANSPORT.serialSupported()) {
         mavSerialPorts = await MAV_TRANSPORT.serialGetPorts();
         const ports = mavSerialPorts.map((p, i) => {
-          let d = "USB-послідовний пристрій";
+          let d = t("USB-послідовний пристрій");
           try {
             const info = p.getInfo && p.getInfo();
             if (info && info.usbVendorId != null)
@@ -3154,10 +3150,10 @@
           return { device: String(i), desc: d };
         });
         if (ports.length) return { ok: true, ports };
-        return { ok: true, ports: [], note: "Натисни «Вибрати пристрій» і обери свій політник у вікні браузера." };
+        return { ok: true, ports: [], note: t("Натисни «Вибрати пристрій» і обери свій політник у вікні браузера.") };
       }
       // Android browser (no Web Serial) / other: can't do direct USB here.
-      return { ok: true, ports: [], note: "Прямий USB недоступний у цьому браузері. На Android встанови APK (кнопка «Android» нижче) або під'єднайся через мережу (UDP/TCP)." };
+      return { ok: true, ports: [], note: t("Прямий USB недоступний у цьому браузері. На Android встанови APK (кнопка «Android» нижче) або під'єднайся через мережу (UDP/TCP).") };
     },
     async mav_connect(p) {
       if (!window.MAVLINK || !window.MAV_LINK) return { ok: false, error: t("MAVLink-модуль не завантажено.") };
@@ -3172,10 +3168,10 @@
           // Bluetooth LE to a SpeedyBee-style FC / BLE-UART module. slice(4), NOT
           // split(":") — the address is a MAC and is full of colons.
           if (!window.AndroidBle)
-            return { ok: false, error: "Bluetooth доступний лише в Android-застосунку (APK)." };
+            return { ok: false, error: t("Bluetooth доступний лише в Android-застосунку (APK).") };
           const addr = conn.slice(4);
           if (!addr)
-            return { ok: false, error: "BLE-пристрій не вибрано — натисни «Сканувати» і вибери зі списку." };
+            return { ok: false, error: t("BLE-пристрій не вибрано — натисни «Сканувати» і вибери зі списку.") };
           transport = await MAV_TRANSPORT.openAndroidBle(addr);
         } else if (conn.startsWith("udp:") && IS_ANDROID && window.AndroidUdp) {
           // Native UDP for the ELRS backpack over WiFi. Bind the given port on
@@ -3277,22 +3273,22 @@
             // nothing pre-selected — open the picker now (still inside the click
             // gesture, so Chrome shows it), then open whatever the user grants.
             try { port = await MAV_TRANSPORT.serialRequestPort(); }
-            catch (e) { return { ok: false, error: "Пристрій не вибрано. Натисни «Вибрати пристрій», обери політник у списку, тоді «Підключити»." }; }
+            catch (e) { return { ok: false, error: t("Пристрій не вибрано. Натисни «Вибрати пристрій», обери політник у списку, тоді «Підключити».") }; }
           }
           const baud = p && p.baud && p.baud !== "auto" ? parseInt(p.baud, 10) : 115200;
           transport = await MAV_TRANSPORT.openSerial(port, baud);
         } else if (navigator.usb) {
           transport = await MAV_TRANSPORT.openWebUSB();
         } else {
-          return { ok: false, error: "Цей браузер не підтримує USB. На Android потрібен Chrome; або під'єднайся через мережу (TCP/UDP до WiFi-моста)." };
+          return { ok: false, error: t("Цей браузер не підтримує USB. На Android потрібен Chrome; або під'єднайся через мережу (TCP/UDP до WiFi-моста).") };
         }
       } catch (e) {
         const m = (e && e.message) || String(e);
         if (/No device selected|cancell|not allowed|gesture/i.test(m))
-          return { ok: false, error: "Пристрій не вибрано (або діалог не відкрився). Натисни «Підключити» ще раз і обери порт у списку." };
-        return { ok: false, error: "USB-порт не відкрився: " + m + ". На Android Chrome частина польотників невидна для WebUSB (система перехоплює USB-serial) — тоді треба нативний APK або підключення через WiFi/мережу." };
+          return { ok: false, error: t("Пристрій не вибрано (або діалог не відкрився). Натисни «Підключити» ще раз і обери порт у списку.") };
+        return { ok: false, error: tf(t("USB-порт не відкрився: {0}. На Android Chrome частина польотників невидна для WebUSB (система перехоплює USB-serial) — тоді треба нативний APK або підключення через WiFi/мережу."), m) };
       }
-      try { await loadMavSpecs(); } catch (e) { return { ok: false, error: "Не вдалося завантажити MAVLink-специфікації." }; }
+      try { await loadMavSpecs(); } catch (e) { return { ok: false, error: t("Не вдалося завантажити MAVLink-специфікації.") }; }
       _mavLink = new MAV_LINK.MavLink();
       _mavLink.onLog = appLog;          // capture low-level MAVLink events into the diagnostic log
       appLog("jsMav connect: " + ((p && p.conn) || "cable"));
@@ -3300,16 +3296,16 @@
     },
     async mav_disconnect() { if (_mavLink) _mavLink.disconnect(); _mavLink = null; return { ok: true }; },
     async mav_status() { return _mavLink ? Object.assign({ ok: true }, _mavLink.status()) : { ok: false }; },
-    async mav_download_mission() { return _mavLink ? _mavLink.downloadMission() : { ok: false, error: "Немає звʼязку." }; },
+    async mav_download_mission() { return _mavLink ? _mavLink.downloadMission() : { ok: false, error: t("Немає звʼязку.") }; },
     // Re-read the FC's mission and compare it to what THIS session uploaded (#58).
     async mav_verify_mission(p) {
-      if (!_mavLink) return { ok: false, error: "Немає звʼязку." };
-      if (!_jsUploaded) return { ok: false, error: "У цій сесії місію не заливали — нема з чим порівняти." };
+      if (!_mavLink) return { ok: false, error: t("Немає звʼязку.") };
+      if (!_jsUploaded) return { ok: false, error: t("У цій сесії місію не заливали — нема з чим порівняти.") };
       return (p && p.verify === "count") ? _mavLink.verifyMissionCount(_jsUploaded.length)
         : _mavLink.verifyMission(_jsUploaded, 60000);
     },
     async mav_upload_mission(p) {
-      if (!_mavLink) return { ok: false, error: "Немає звʼязку." };
+      if (!_mavLink) return { ok: false, error: t("Немає звʼязку.") };
       // p.route (необовʼязково) — залити НЕ поточний план, а конкретний маршрут:
       // так працює продовження після заміни батареї (заливаємо ЗАЛИШОК як
       // повноцінну місію — з власним вертикальним зльотом на задану висоту).
@@ -3462,7 +3458,7 @@
             ? await _mavLink.verifyMissionCount(items.length)
             : await _mavLink.verifyMission(items, 60000);
           res.verify = v;
-          if (v.ok && !v.verified) res.verify_warning = "Зчитана місія не збігається — перевір.";
+          if (v.ok && !v.verified) res.verify_warning = t("Зчитана місія не збігається — перевір.");
         } catch (e) {
           res.verify = { ok: false, verified: false, error: (e && e.message) || String(e) };
           res.verify_incomplete = true;
@@ -3491,7 +3487,7 @@
               // Degenerate boundary after closing-vertex dedupe (<3 real vertices left) —
               // an EMPTY upload would send COUNT=0/type=1, which CLEARS any fence already
               // stored on the vehicle. Skip the upload entirely rather than risk that.
-              res.fence = { ok: false, error: "контур поля вироджений — замало вершин для геозони" };
+              res.fence = { ok: false, error: t("контур поля вироджений — замало вершин для геозони") };
             } else {
               const fres = await _mavLink.uploadMission(fenceItems, undefined, undefined, 1);
               res.fence = fres.ok
@@ -3516,7 +3512,7 @@
       return res;
     },
     async mav_command(p) {
-      if (!_mavLink) return { ok: false, error: "Немає звʼязку." };
+      if (!_mavLink) return { ok: false, error: t("Немає звʼязку.") };
       const action = p && p.action;
       if (action === "arm" || action === "disarm") {
         const want = action === "arm";
@@ -3526,31 +3522,31 @@
           await new Promise((z) => setTimeout(z, 200));
           if (_mavLink.status().armed === want) return { ok: true };
         }
-        const why = _mavLink.status().last_text || "стан моторів не змінився";
-        return { ok: false, error: (want ? "Увімкнення" : "Вимкнення") + " моторів не підтверджено: " + MAV_LINK.humanize(why) };
+        const why = _mavLink.status().last_text || t("стан моторів не змінився");
+        return { ok: false, error: tf(want ? t("Увімкнення моторів не підтверджено: {0}") : t("Вимкнення моторів не підтверджено: {0}"), MAV_LINK.humanize(why)) };
       }
       if (action === "mode") return _mavLink.setMode(p.mode);
       if (action === "start") return _mavLink.missionStart();
       if (action === "pause") return _mavLink.missionPause();
       if (action === "continue") return _mavLink.missionContinue();
-      return { ok: false, error: "Невідома дія: " + action };
+      return { ok: false, error: t("Невідома дія: ") + action };
     },
     // Param read — the automatic BT-UART activation checks what currently owns
     // the UART before daring to overwrite it.
     async mav_get_param(p) {
-      if (!_mavLink) return { ok: false, error: "Немає звʼязку." };
+      if (!_mavLink) return { ok: false, error: t("Немає звʼязку.") };
       return _mavLink.getParam(p.name);
     },
     // Generic param write (PARAM_SET + read-back confirm) — used by the one-tap
     // BT-UART activation (set SERIALx_PROTOCOL/BAUD over USB-OTG/WiFi, no PC).
     async mav_set_param(p) {
-      if (!_mavLink) return { ok: false, error: "Немає звʼязку." };
+      if (!_mavLink) return { ok: false, error: t("Немає звʼязку.") };
       return _mavLink.setParam(p.name, p.value);
     },
     // MAV_CMD_PREFLIGHT_REBOOT_SHUTDOWN (246, param1=1) — reboot the autopilot
     // so a SERIALx_PROTOCOL change takes effect. Refused by ArduPilot when armed.
     async mav_reboot() {
-      if (!_mavLink) return { ok: false, error: "Немає звʼязку." };
+      if (!_mavLink) return { ok: false, error: t("Немає звʼязку.") };
       return _mavLink.command(246, [1]);
     },
   };
@@ -3639,8 +3635,8 @@
     let scanning = false;
     const LAST_KEY = "fmp_ble_last";
     function label(d, addr) {
-      const rssi = d.rssi != null ? " " + d.rssi + " дБм" : "";
-      return (d.name || "(без імені)") + rssi + " — " + addr;
+      const rssi = d.rssi != null ? " " + d.rssi + (LANG === "en" ? " dBm" : " дБм") : "";
+      return (d.name || t("(без імені)")) + rssi + " — " + addr;
     }
     function render() {
       const cur = list.value;
@@ -3704,7 +3700,7 @@
       try { r = window.AndroidBle.startScan(); } catch (e) { setMsg(t("BLE-скан недоступний: ") + e, "error"); return; }
       try {
         const j = JSON.parse(r);
-        if (j && j.ok === false) { setMsg(j.error || "Скан не запустився.", "error"); return; }
+        if (j && j.ok === false) { setMsg(j.error || t("Скан не запустився."), "error"); return; }
       } catch (e) {}
       setScanning(true);
       appLog("ble scan start");
@@ -3811,7 +3807,7 @@
           appLog("[auto-ble] BT-UART вже MAVLink (" + already.join(",") + ") — нічого робити");
           if (p.mac) {
             blePendingClear();
-            setMsg(t("Bluetooth уже налаштований (") + already.join(", ") + "), але минула BLE-спроба мовчала — надішли лог кнопкою «Лог».", "error");
+            setMsg(tf(t("Bluetooth уже налаштований ({0}), але минула BLE-спроба мовчала — надішли лог кнопкою «Лог»."), already.join(", ")), "error");
           }
         } else {
           appLog("[auto-ble] вільного/MSP UART не знайдено — нічого не чіпаю");
@@ -3827,7 +3823,7 @@
         await a.mav_set_param({ name: target + "_BAUD", value: 115 });
       blePendingClear();
       appLog("[auto-ble] " + target + " → MAVLink@115200, перезавантажую плату");
-      setMsg(t("Bluetooth налаштовано (") + target + "). Перезавантажую плату і перепідключусь сам…", "ok");
+      setMsg(tf(t("Bluetooth налаштовано ({0}). Перезавантажую плату і перепідключусь сам…"), target), "ok");
       const rr = await a.mav_reboot();
       if (!rr.ok) appLog("[auto-ble] reboot без ACK (" + (rr.error || t("таймаут")) + ") — чекаю довше");
       try { mavDisconnect(); } catch (e) {}
@@ -3886,13 +3882,13 @@
         mavSetControls(true);
         $("mav-hud").classList.remove("hidden");
         const bnote = r.baud ? ` (baud ${r.baud})` : "";
-        let wmsg = r.warning || "Підключено до дрона.";
+        let wmsg = r.warning || t("Підключено до дрона.");
         // A silent BLE link = the FC's BT-UART is not on MAVLink yet. Remember it:
         // the NEXT connection over a working link (USB-OTG/WiFi) configures the
         // UART automatically and re-connects over BLE — zero buttons.
         if (r.warning && conn.startsWith("ble:")) {
           if (window.__fmpBleMarkPending) window.__fmpBleMarkPending(conn.slice(4));
-          wmsg += " Політник мовчить — запамʼятав: підключись по USB-OTG або WiFi, і я налаштую Bluetooth сам і перепідключусь автоматично.";
+          wmsg += t(" Політник мовчить — запамʼятав: підключись по USB-OTG або WiFi, і я налаштую Bluetooth сам і перепідключусь автоматично.");
         }
         setMsg(wmsg + bnote, r.warning ? null : "ok");
         mavStartPolling();
@@ -3902,7 +3898,7 @@
           setTimeout(() => { try { window.__fmpAutoBleSetup(); } catch (e) {} }, 1500);
       } else {
         $("mav-connect").disabled = false;
-        setMsg((r && r.error) || "Не вдалося підключитись.", "error");
+        setMsg((r && r.error) || t("Не вдалося підключитись."), "error");
       }
     } catch (e) {
       $("mav-connect").disabled = false;
