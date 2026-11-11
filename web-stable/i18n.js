@@ -927,6 +927,14 @@ Object.assign(window.FMP_TR, {
   "Запустити місію в AUTO? Апарат полетить за маршрутом.": "Start the mission in AUTO? The aircraft will fly the route.",
   "Дрон уже в повітрі. Місія почнеться з вертикального набору на задану висоту над поточною точкою, і лише тоді він піде по маршруту. Запустити?": "The drone is already in the air. The mission starts with a vertical climb to the set altitude over the current point, and only then follows the route. Start?",
   "Старт місії": "Start mission",
+  "Пн": "N",
+  "ПнСх": "NE",
+  "Сх": "E",
+  "ПдСх": "SE",
+  "Пд": "S",
+  "ПдЗх": "SW",
+  "Зх": "W",
+  "ПнЗх": "NW",
 });
 
 // Messages with numbers inside: t() tries these after the exact table. [RegExp, EN].
