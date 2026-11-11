@@ -320,10 +320,10 @@
         L.DomEvent.on(a, "click", function (e) { L.DomEvent.stop(e); fn(); });
         return a;
       };
-      _locateBtn = mk("locate-btn", "Моє місце (наживо)",
+      _locateBtn = mk("locate-btn", t("Моє місце (наживо)"),
         '<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="7" r="3.4"/><path d="M5 20.5v-1.2a5.3 5.3 0 0 1 5.3-5.3h3.4a5.3 5.3 0 0 1 5.3 5.3v1.2"/></svg>',
         function () { toggleMyLocation(); });
-      _followBtn = mk("follow-btn", "Стежити за дроном",
+      _followBtn = mk("follow-btn", t("Стежити за дроном"),
         '<svg class="ic" viewBox="0 0 24 24"><circle cx="5.5" cy="5.5" r="2.8"/><circle cx="18.5" cy="5.5" r="2.8"/><circle cx="5.5" cy="18.5" r="2.8"/><circle cx="18.5" cy="18.5" r="2.8"/><path d="M7.5 7.5L10 10M16.5 7.5L14 10M7.5 16.5L10 14M16.5 16.5L14 14"/><rect x="10" y="10" width="4" height="4" rx="1"/></svg>',
         function () { toggleFollow(); });
       _overlayBtn = mk("overlay-btn", t("Телеметрія на карті"),
@@ -437,28 +437,29 @@
       const mk = (p, v, kind, tip) => L.marker([p.lat, p.lng], {
         keyboard: false, zIndexOffset: 1200,
         icon: L.divIcon({ className: "elev-marker " + kind,
-          html: (kind === "hi" ? "макс " : kind === "lo" ? "мін " : "я ") + Math.round(v) + " м",
+          html: (kind === "hi" ? t("макс") : kind === "lo" ? t("мін") : t("я")) + " " + Math.round(v) + (LANG === "en" ? " m" : " м"),
           iconSize: [80, 26], iconAnchor: [40, 13] }),
       }).bindTooltip(tip);
       // Only the field's highest/lowest markers on the map. NOT a «me» marker at your
       // own position — it sat under the live blue «my location» dot and got covered
       // (Ivan). Your elevation is shown in the badge («моя …») instead.
-      const layers = [mk(pts[hi], e[hi], "hi", "Найвища точка контуру"),
-                      mk(pts[lo], e[lo], "lo", "Найнижча точка контуру")];
+      const layers = [mk(pts[hi], e[hi], "hi", t("Найвища точка контуру")),
+                      mk(pts[lo], e[lo], "lo", t("Найнижча точка контуру"))];
       elevMarkers = L.layerGroup(layers).addTo(map);
       const dz = Math.round(e[hi] - e[lo]);
-      let badge = `<div class="eb-row"><span class="hi"><span class="eb-k">макс</span> ${Math.round(e[hi])}</span>`
-        + `<span class="lo"><span class="eb-k">мін</span> ${Math.round(e[lo])}</span>`
-        + `<span class="dz">Δ <b>${dz} м</b></span></div>`;
-      let msg = `Висоти поля: макс ${Math.round(e[hi])} · мін ${Math.round(e[lo])} · Δ ${dz} м`;
+      const mU = LANG === "en" ? "m" : "м";
+      let badge = `<div class="eb-row"><span class="hi"><span class="eb-k">${t("макс")}</span> ${Math.round(e[hi])}</span>`
+        + `<span class="lo"><span class="eb-k">${t("мін")}</span> ${Math.round(e[lo])}</span>`
+        + `<span class="dz">Δ <b>${dz} ${mU}</b></span></div>`;
+      let msg = tf(t("Висоти поля: макс {0} · мін {1} · Δ {2} м"), Math.round(e[hi]), Math.round(e[lo]), dz);
       if (me && myElev != null) {
         const dMy = Math.round(myElev - e[hi]);
         const sMy = (dMy >= 0 ? "+" : "") + dMy;
-        badge += `<div class="eb-row"><span class="me"><span class="eb-k">я</span> ${Math.round(myElev)} м</span>`
-          + `<span class="dz">до макс <b>${sMy} м</b></span></div>`;
-        msg += ` · моя ${Math.round(myElev)} м · до макс ${sMy} м`;
+        badge += `<div class="eb-row"><span class="me"><span class="eb-k">${t("я")}</span> ${Math.round(myElev)} ${mU}</span>`
+          + `<span class="dz">${t("до макс")} <b>${sMy} ${mU}</b></span></div>`;
+        msg += tf(t(" · моя {0} м · до макс {1} м"), Math.round(myElev), sMy);
       } else {
-        msg += " · увімкни «Моє місце» для своєї висоти";
+        msg += t(" · увімкни «Моє місце» для своєї висоти");
       }
       setElevBadge(badge);
       setMsg(msg + ".", "ok");
@@ -671,8 +672,8 @@
         L.DomEvent.stopPropagation);
       li.appendChild(a); return li;
     };
-    acts.insertBefore(mk("excl", "Виріз"), acts.firstChild);
-    acts.insertBefore(mk("field", "Контур"), acts.firstChild);
+    acts.insertBefore(mk("excl", t("Виріз")), acts.firstChild);
+    acts.insertBefore(mk("field", t("Контур")), acts.firstChild);
     syncDrawChooser();
   }
   map.on(L.Draw.Event.DRAWSTART, (e) => {
@@ -827,9 +828,9 @@
       { color: "#d84315", weight: 2, dashArray: "4 6", fillColor: "#ff7043", fillOpacity: 0.12 });
     else layer = L.polyline(m.geom.map((p) => [p.lat, p.lng]), hazardStyle(m));
     layer._hz = m;
-    layer.bindTooltip((m.kind === "pole" ? "Стовп" : m.kind === "zone"
-        ? "Рельєф" + (m.dz != null ? " +" + m.dz + " м" : "") + " (карта висот ~90 м — перевір очима!)"
-        : "ЛЕП") + (m.source === "osm" ? " (OSM — перевір очима!)" : "") + " — клікни, щоб видалити");
+    layer.bindTooltip((m.kind === "pole" ? t("Стовп") : m.kind === "zone"
+        ? (m.dz != null ? tf(t("Рельєф +{0} м"), m.dz) : t("Рельєф")) + t(" (карта висот ~90 м — перевір очима!)")
+        : t("ЛЕП")) + (m.source === "osm" ? t(" (OSM — перевір очима!)") : "") + t(" — клікни, щоб видалити"));
     layer.on("click", () => { if (nativeEditActive()) return; drawnItems.removeLayer(layer); clearRoute(); scheduleSaveField(); renderHazardList(); });
     hazardItems.addLayer(layer);
   }
@@ -1561,14 +1562,14 @@
         res = await a.build_route(params);
       } catch (err) {
         if (myToken === buildSeq && !live) setMsg(navigator.onLine
-          ? "Помилка виклику сервера: " + ((err && err.message) || err)
-          : "Немає інтернету, а офлайн-рушій недоступний. Перезапусти застосунок.", "error");
+          ? t("Помилка виклику сервера: ") + ((err && err.message) || err)
+          : t("Немає інтернету, а офлайн-рушій недоступний. Перезапусти застосунок."), "error");
         return;
       }
     }
     if (myToken !== buildSeq) return;     // a newer angle build superseded this one
     if (!res || !res.ok) {
-      if (!live) setMsg((res && res.error) || "Невідома помилка.", "error");
+      if (!live) setMsg((res && res.error) || t("Невідома помилка."), "error");
       return;
     }
 
@@ -1707,7 +1708,7 @@
       row(t("Відступ"), res.margin + " м") +
       (res.flights > 1 ? row(t("Секцій (рівні за площею)"), res.flights) : "") +
       ((res.sections && res.sections.length) ? res.sections.map((s, i) =>
-        row("• Секція " + (i + 1), s.area_ha + " га · " + fmtDuration(s.duration_s))).join("") : "");
+        row(tf(t("• Секція {0}"), i + 1), s.area_ha + " га · " + fmtDuration(s.duration_s))).join("") : "");
     $("stats").classList.remove("hidden");
     ["exp-wp", "exp-plan", "exp-fence", "exp-fencemp", "exp-geojson"]
       .forEach((id) => { $(id).disabled = false; });
@@ -1722,8 +1723,8 @@
       setMsg(t("Площа внесення недоступна — застаріла версія рушія. Повністю закрий і знову відкрий додаток, щоб завершити оновлення."), "error");
     } else {
       setMsg(live
-        ? `Кут ${res.angle_used}° — маршрут оновлено наживо.`
-        : "Маршрут готовий. Можна експортувати маршрут або контур.", "ok");
+        ? tf(t("Кут {0}° — маршрут оновлено наживо."), res.angle_used)
+        : t("Маршрут готовий. Можна експортувати маршрут або контур."), "ok");
     }
     setTimeout(() => saveLastRoute(res), 0);   // #8: JSON.stringify+localStorage off the paint frame
   }
