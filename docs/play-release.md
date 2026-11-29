@@ -134,8 +134,8 @@ planning tool — flight safety and regulatory compliance remain the operator's 
 сюди два рядки; описувати в Play те, чого користувач не знайде, забороняє політика метаданих.
 
 **Категорія:** Інструменти (Tools). **Теги:** дрон, агро, обприскування, місія, ArduPilot.
-**Контакт:** tecelskyyivan@gmail.com (обов'язкове поле) · **Політика:**
-`https://<хост VPS>/fmp-privacy.html` — реальний хост не пишемо в публічне репо
+**Розробник:** Іван Тесельський (латинкою — як у документі, яким підтверджуєш особу в Play Console) · **Контакт:** tecelskyyivan@gmail.com (обов'язкове поле) · **Політика:**
+`https://tecelskyyivan-alt.github.io/ardu-field-planner/fmp-privacy.html` (GitHub Pages; VPS у проєкті більше немає)
 (див. `android/server.properties`, gitignored); у Play-консоль вставляється повна адреса.
 
 Ліміти рахуються **окремо для кожної локалі**: назва ≤30 (у нас 21), короткий опис ≤80 (63),

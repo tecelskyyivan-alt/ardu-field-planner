@@ -110,7 +110,7 @@ than a star — **what part of preparing a spray mission takes you the longest?*
 
 [Discussions](https://github.com/tecelskyyivan-alt/ardu-field-planner/discussions) ·
 [Report a problem](https://github.com/tecelskyyivan-alt/ardu-field-planner/issues/new/choose) ·
-**teselskyy@gmail.com**
+**teselskyy@gmail.com** — Ivan Teselskyi (Іван Тесельський)
 
 Drone model and field size help, but a one-line answer is already useful.
 
@@ -123,4 +123,4 @@ Drone model and field size help, but a one-line answer is already useful.
 [ELRS backpack setup](docs/elrs-backpack-browser.md) ·
 [Security](SECURITY.md) ·
 [Third-party](THIRD_PARTY.md) ·
-License **GPLv3**
+License **GPLv3** · © 2026 Ivan Teselskyi (Іван Тесельський)
