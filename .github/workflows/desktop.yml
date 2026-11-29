@@ -1,0 +1,55 @@
+name: desktop
+
+# Prebuilt desktop app (#32): PyInstaller from FieldMissionPlanner.spec, attached to the
+# release. Also runs on a PR that touches the build itself, as its only test.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+  pull_request:
+    paths: [ "FieldMissionPlanner.spec", ".github/workflows/desktop.yml", "app_qt.py", "serve.py", "requirements.txt" ]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, name: windows-x64 }
+          - { os: macos-latest, name: macos-arm64 }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: pip install -r requirements.txt pyinstaller
+      - name: Build
+        run: pyinstaller --noconfirm FieldMissionPlanner.spec
+      # The app's own packaging check: loads the real UI in the frozen build and exits.
+      - name: Self-test the frozen build
+        shell: bash
+        env:
+          FMP_SELFTEST: "1"
+          QT_QPA_PLATFORM: offscreen
+          QTWEBENGINE_CHROMIUM_FLAGS: "--no-sandbox --disable-gpu"
+        run: ./dist/FieldMissionPlanner/FieldMissionPlanner
+      - name: Zip
+        shell: bash
+        run: |
+          cd dist
+          7z a -tzip "../FieldMissionPlanner-${{ matrix.name }}.zip" FieldMissionPlanner
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FieldMissionPlanner-${{ matrix.name }}
+          path: FieldMissionPlanner-${{ matrix.name }}.zip
+      - name: Attach to the release
+        if: github.event_name == 'release'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" "FieldMissionPlanner-${{ matrix.name }}.zip" --clobber

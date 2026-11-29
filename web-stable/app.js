@@ -18,7 +18,7 @@
      || /FMPiOS/.test(navigator.userAgent || ""));
   // Visible build tag so you can confirm an update actually landed (the APK does
   // NOT auto-update — you must reinstall it; the PWA updates on reopen).
-  const APP_VERSION = "2.5.117";
+  const APP_VERSION = "2.5.118";
   // The deployed app on the VPS — used by the APK (different origin, native fetch)
   // to check for / download updates. The PWA/desktop use same-origin paths.
   const VPS_BASE = "";  // self-host: optional external server for logs/updates; empty = same-origin only
@@ -285,13 +285,13 @@
 
   L.control.layers(
     {
-      "Супутник + назви (Google)": hybrid,
-      "Esri супутник + назви": esriHybrid,
-      "Схема (назви)": streets,
-      "Карта висот (рельєф)": topoRelief,
+      [t("Супутник + назви (Google)")]: hybrid,
+      [t("Esri супутник + назви")]: esriHybrid,
+      [t("Схема (назви)")]: streets,
+      [t("Карта висот (рельєф)")]: topoRelief,
     },
     // «Висоти поля» — an OVERLAY toggle so it shows ON the satellite (doesn't replace it).
-    { "Висоти поля (макс · мін · перепад)": elevOverlay },
+    { [t("Висоти поля (макс · мін · перепад)")]: elevOverlay },
     // Collapsed (a small icon) on phones so it doesn't cover half the map;
     // expanded on desktop where there's room.
     { position: "topright", collapsed: window.innerWidth <= 760 }
@@ -320,10 +320,10 @@
         L.DomEvent.on(a, "click", function (e) { L.DomEvent.stop(e); fn(); });
         return a;
       };
-      _locateBtn = mk("locate-btn", "Моє місце (наживо)",
+      _locateBtn = mk("locate-btn", t("Моє місце (наживо)"),
         '<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="7" r="3.4"/><path d="M5 20.5v-1.2a5.3 5.3 0 0 1 5.3-5.3h3.4a5.3 5.3 0 0 1 5.3 5.3v1.2"/></svg>',
         function () { toggleMyLocation(); });
-      _followBtn = mk("follow-btn", "Стежити за дроном",
+      _followBtn = mk("follow-btn", t("Стежити за дроном"),
         '<svg class="ic" viewBox="0 0 24 24"><circle cx="5.5" cy="5.5" r="2.8"/><circle cx="18.5" cy="5.5" r="2.8"/><circle cx="5.5" cy="18.5" r="2.8"/><circle cx="18.5" cy="18.5" r="2.8"/><path d="M7.5 7.5L10 10M16.5 7.5L14 10M7.5 16.5L10 14M16.5 16.5L14 14"/><rect x="10" y="10" width="4" height="4" rx="1"/></svg>',
         function () { toggleFollow(); });
       _overlayBtn = mk("overlay-btn", t("Телеметрія на карті"),
@@ -437,28 +437,29 @@
       const mk = (p, v, kind, tip) => L.marker([p.lat, p.lng], {
         keyboard: false, zIndexOffset: 1200,
         icon: L.divIcon({ className: "elev-marker " + kind,
-          html: (kind === "hi" ? "макс " : kind === "lo" ? "мін " : "я ") + Math.round(v) + " м",
+          html: (kind === "hi" ? t("макс") : kind === "lo" ? t("мін") : t("я")) + " " + Math.round(v) + (LANG === "en" ? " m" : " м"),
           iconSize: [80, 26], iconAnchor: [40, 13] }),
       }).bindTooltip(tip);
       // Only the field's highest/lowest markers on the map. NOT a «me» marker at your
       // own position — it sat under the live blue «my location» dot and got covered
       // (Ivan). Your elevation is shown in the badge («моя …») instead.
-      const layers = [mk(pts[hi], e[hi], "hi", "Найвища точка контуру"),
-                      mk(pts[lo], e[lo], "lo", "Найнижча точка контуру")];
+      const layers = [mk(pts[hi], e[hi], "hi", t("Найвища точка контуру")),
+                      mk(pts[lo], e[lo], "lo", t("Найнижча точка контуру"))];
       elevMarkers = L.layerGroup(layers).addTo(map);
       const dz = Math.round(e[hi] - e[lo]);
-      let badge = `<div class="eb-row"><span class="hi"><span class="eb-k">макс</span> ${Math.round(e[hi])}</span>`
-        + `<span class="lo"><span class="eb-k">мін</span> ${Math.round(e[lo])}</span>`
-        + `<span class="dz">Δ <b>${dz} м</b></span></div>`;
-      let msg = `Висоти поля: макс ${Math.round(e[hi])} · мін ${Math.round(e[lo])} · Δ ${dz} м`;
+      const mU = LANG === "en" ? "m" : "м";
+      let badge = `<div class="eb-row"><span class="hi"><span class="eb-k">${t("макс")}</span> ${Math.round(e[hi])}</span>`
+        + `<span class="lo"><span class="eb-k">${t("мін")}</span> ${Math.round(e[lo])}</span>`
+        + `<span class="dz">Δ <b>${dz} ${mU}</b></span></div>`;
+      let msg = tf(t("Висоти поля: макс {0} · мін {1} · Δ {2} м"), Math.round(e[hi]), Math.round(e[lo]), dz);
       if (me && myElev != null) {
         const dMy = Math.round(myElev - e[hi]);
         const sMy = (dMy >= 0 ? "+" : "") + dMy;
-        badge += `<div class="eb-row"><span class="me"><span class="eb-k">я</span> ${Math.round(myElev)} м</span>`
-          + `<span class="dz">до макс <b>${sMy} м</b></span></div>`;
-        msg += ` · моя ${Math.round(myElev)} м · до макс ${sMy} м`;
+        badge += `<div class="eb-row"><span class="me"><span class="eb-k">${t("я")}</span> ${Math.round(myElev)} ${mU}</span>`
+          + `<span class="dz">${t("до макс")} <b>${sMy} ${mU}</b></span></div>`;
+        msg += tf(t(" · моя {0} м · до макс {1} м"), Math.round(myElev), sMy);
       } else {
-        msg += " · увімкни «Моє місце» для своєї висоти";
+        msg += t(" · увімкни «Моє місце» для своєї висоти");
       }
       setElevBadge(badge);
       setMsg(msg + ".", "ok");
@@ -671,8 +672,8 @@
         L.DomEvent.stopPropagation);
       li.appendChild(a); return li;
     };
-    acts.insertBefore(mk("excl", "Виріз"), acts.firstChild);
-    acts.insertBefore(mk("field", "Контур"), acts.firstChild);
+    acts.insertBefore(mk("excl", t("Виріз")), acts.firstChild);
+    acts.insertBefore(mk("field", t("Контур")), acts.firstChild);
     syncDrawChooser();
   }
   map.on(L.Draw.Event.DRAWSTART, (e) => {
@@ -827,9 +828,9 @@
       { color: "#d84315", weight: 2, dashArray: "4 6", fillColor: "#ff7043", fillOpacity: 0.12 });
     else layer = L.polyline(m.geom.map((p) => [p.lat, p.lng]), hazardStyle(m));
     layer._hz = m;
-    layer.bindTooltip((m.kind === "pole" ? "Стовп" : m.kind === "zone"
-        ? "Рельєф" + (m.dz != null ? " +" + m.dz + " м" : "") + " (карта висот ~90 м — перевір очима!)"
-        : "ЛЕП") + (m.source === "osm" ? " (OSM — перевір очима!)" : "") + " — клікни, щоб видалити");
+    layer.bindTooltip((m.kind === "pole" ? t("Стовп") : m.kind === "zone"
+        ? (m.dz != null ? tf(t("Рельєф +{0} м"), m.dz) : t("Рельєф")) + t(" (карта висот ~90 м — перевір очима!)")
+        : t("ЛЕП")) + (m.source === "osm" ? t(" (OSM — перевір очима!)") : "") + t(" — клікни, щоб видалити"));
     layer.on("click", () => { if (nativeEditActive()) return; drawnItems.removeLayer(layer); clearRoute(); scheduleSaveField(); renderHazardList(); });
     hazardItems.addLayer(layer);
   }
@@ -1561,14 +1562,14 @@
         res = await a.build_route(params);
       } catch (err) {
         if (myToken === buildSeq && !live) setMsg(navigator.onLine
-          ? "Помилка виклику сервера: " + ((err && err.message) || err)
-          : "Немає інтернету, а офлайн-рушій недоступний. Перезапусти застосунок.", "error");
+          ? t("Помилка виклику сервера: ") + ((err && err.message) || err)
+          : t("Немає інтернету, а офлайн-рушій недоступний. Перезапусти застосунок."), "error");
         return;
       }
     }
     if (myToken !== buildSeq) return;     // a newer angle build superseded this one
     if (!res || !res.ok) {
-      if (!live) setMsg((res && res.error) || "Невідома помилка.", "error");
+      if (!live) setMsg((res && res.error) || t("Невідома помилка."), "error");
       return;
     }
 
@@ -1707,7 +1708,7 @@
       row(t("Відступ"), res.margin + " м") +
       (res.flights > 1 ? row(t("Секцій (рівні за площею)"), res.flights) : "") +
       ((res.sections && res.sections.length) ? res.sections.map((s, i) =>
-        row("• Секція " + (i + 1), s.area_ha + " га · " + fmtDuration(s.duration_s))).join("") : "");
+        row(tf(t("• Секція {0}"), i + 1), s.area_ha + " га · " + fmtDuration(s.duration_s))).join("") : "");
     $("stats").classList.remove("hidden");
     ["exp-wp", "exp-plan", "exp-fence", "exp-fencemp", "exp-geojson"]
       .forEach((id) => { $(id).disabled = false; });
@@ -1722,8 +1723,8 @@
       setMsg(t("Площа внесення недоступна — застаріла версія рушія. Повністю закрий і знову відкрий додаток, щоб завершити оновлення."), "error");
     } else {
       setMsg(live
-        ? `Кут ${res.angle_used}° — маршрут оновлено наживо.`
-        : "Маршрут готовий. Можна експортувати маршрут або контур.", "ok");
+        ? tf(t("Кут {0}° — маршрут оновлено наживо."), res.angle_used)
+        : t("Маршрут готовий. Можна експортувати маршрут або контур."), "ok");
     }
     setTimeout(() => saveLastRoute(res), 0);   // #8: JSON.stringify+localStorage off the paint frame
   }
@@ -1737,6 +1738,8 @@
   function enUnits(v) {
     if (v == null) return v;
     return String(v)
+      .replace(/ м\/с/g, " m/s").replace(/ дБм/g, " dBm").replace(/([\d?]) сат(?![а-яіїєґ'А-ЯІЇЄҐ])/g, "$1 sats")
+      .replace(/(\d) В(?![а-яіїєґ'А-ЯІЇЄҐ])/g, "$1 V")
       .replace(/ га/g, " ha").replace(/ км/g, " km").replace(/ л(?![а-яіїєґ'А-ЯІЇЄҐ])/g, " l")
       .replace(/ хв/g, " min").replace(/ с(?![а-яіїєґ'А-ЯІЇЄҐ])/g, " s")
       .replace(/ м(?![а-яіїєґ'А-ЯІЇЄҐ])/g, " m").replace(/ \(авто\)/g, " (auto)");
@@ -2102,17 +2105,17 @@
       }
     }
     if (!urls.length) { setMsg(t("Немає тайлів для завантаження."), "error"); return; }
-    if (urls.length > 4000 && !confirm(`Це ~${urls.length} тайлів — багато. Намалюй поле або зменши масштаб. Все одно качати?`)) return;
+    if (urls.length > 4000 && !confirm(tf(t("Це ~{0} тайлів — багато. Намалюй поле або зменши масштаб. Все одно качати?"), urls.length))) return;
     $("dl-map").disabled = true;
     let done = 0, fail = 0, i = 0;
-    setMsg(`Завантажую карту офлайн: 0/${urls.length}…`, null);
+    setMsg(tf(t("Завантажую карту офлайн: {0}/{1}…"), 0, urls.length), null);
     await new Promise((resolve) => {
       const next = () => {
         if (i >= urls.length) return;
         const u = urls[i++];
         fetch(u, { mode: "no-cors" }).catch(() => { fail++; }).finally(() => {
           done++;
-          if (done % 30 === 0) setMsg(`Завантажую карту офлайн: ${done}/${urls.length}…`, null);
+          if (done % 30 === 0) setMsg(tf(t("Завантажую карту офлайн: {0}/{1}…"), done, urls.length), null);
           if (done >= urls.length) resolve(); else next();
         });
       };
@@ -2123,8 +2126,8 @@
     // still said «збережено … Район працює без мережі», which is the opposite of true.
     const okTiles = urls.length - fail;
     if (!okTiles) setMsg(t("Карту НЕ збережено: жоден тайл не завантажився. Перевір мережу й спробуй ще раз."), "error");
-    else if (fail) setMsg(`Карту збережено частково: ${okTiles} з ${urls.length} тайлів (${fail} не вдалося). Місцями буде порожньо — повтори при кращій мережі.`, "warn");
-    else setMsg(`Карту збережено офлайн: ${urls.length} тайлів. Район працює без мережі.`, "ok");
+    else if (fail) setMsg(tf(t("Карту збережено частково: {0} з {1} тайлів ({2} не вдалося). Місцями буде порожньо — повтори при кращій мережі."), okTiles, urls.length, fail), "warn");
+    else setMsg(tf(t("Карту збережено офлайн: {0} тайлів. Район працює без мережі."), urls.length), "ok");
   }
   $("dl-map").addEventListener("click", downloadOfflineMap);
   $("clear").addEventListener("click", () => {
@@ -2167,8 +2170,8 @@
     if (exclusionEditMode) setExclusionEdit(false);   // commits nodes + clearRoute
     const n = collectExclusions().length;
     clearRoute();                                      // next build uses the saved cutouts
-    setMsg(n ? `Вирізи збережено (${n}). Зберігаються з проєктом («Зберегти»). Перебудуй маршрут.`
-             : "Немає вирізів. Намалюй виріз (Додати виріз).", n ? "ok" : null);
+    setMsg(n ? tf(t("Вирізи збережено ({0}). Зберігаються з проєктом («Зберегти»). Перебудуй маршрут."), n)
+             : t("Немає вирізів. Намалюй виріз (Додати виріз)."), n ? "ok" : null);
   });
   // ---- operator «my location» (live blue dot) + field elevation --------------
   // NOTE: no route anchor any more — «my location» and the drone marker are pure
@@ -2186,17 +2189,17 @@
       return;
     }
     const ll = pt.lat.toFixed(5) + ", " + pt.lng.toFixed(5);
-    el.textContent = "Точка зльоту (центр поля): " + ll + " · висота ґрунту…";
+    el.textContent = tf(t("Точка зльоту (центр поля): {0} · висота ґрунту…"), ll);
     const seq = ++_takeoffElevSeq;
     fetch("https://api.open-meteo.com/v1/elevation?latitude=" + pt.lat.toFixed(6) + "&longitude=" + pt.lng.toFixed(6))
       .then((r) => r.json())
       .then((j) => {
         if (seq !== _takeoffElevSeq) return;        // a newer takeoff superseded this
         const e = j && j.elevation && j.elevation[0];
-        el.textContent = "Точка зльоту (центр поля): " + ll +
-          (e != null ? " · висота ґрунту ~" + Math.round(e) + " м" : "");
+        el.textContent = e != null ? tf(t("Точка зльоту (центр поля): {0} · висота ґрунту ~{1} м"), ll, Math.round(e))
+          : tf(t("Точка зльоту (центр поля): {0}"), ll);
       })
-      .catch(() => { if (seq === _takeoffElevSeq) el.textContent = "Точка зльоту (центр поля): " + ll; });
+      .catch(() => { if (seq === _takeoffElevSeq) el.textContent = tf(t("Точка зльоту (центр поля): {0}"), ll); });
   }
   // ---- LIVE «my location»: a blue dot that follows the operator (DISPLAY ONLY,
   // does NOT affect mission building). Toggled by the «Моє місце» button.
@@ -2495,7 +2498,7 @@
       poly.on("click", (e) => {
         L.DomEvent.stop(e); clearSavedOverview();
         applyProject(r); currentFieldName = r.name || "";
-        setMsg(t("Поле «") + (r.name || t("Поле")) + "» обрано для роботи. Натисни «Побудувати маршрут».", "ok");
+        setMsg(tf(t("Поле «{0}» обрано для роботи. Натисни «Побудувати маршрут»."), r.name || t("Поле")), "ok");
       });
     });
     if (bounds) map.fitBounds(bounds, { padding: [50, 50] });
@@ -2535,8 +2538,8 @@
     let name = currentFieldName;
     if (!name) {
       const names = new Set((recs || []).map((r) => r.name));
-      let n = 1; while (names.has("Поле " + n)) n++;
-      name = "Поле " + n; currentFieldName = name;          // adopt so re-uploads UPSERT this record
+      let n = 1; while (names.has(t("Поле ") + n)) n++;
+      name = t("Поле ") + n; currentFieldName = name;          // adopt so re-uploads UPSERT this record
     }
     // Propagate the (possibly just-minted) name into the work context so a flight armed after
     // this upload — without a rebuild — credits THIS field (#8), not the stale generic "поле".
@@ -2554,8 +2557,8 @@
       appLog("promoteFieldOnUpload: currentFieldName «" + name + "» geometry doesn't match its saved record " +
              "(stale fmp_current_field after a kill/restore?) — minting a new name instead of UPSERT-clobbering it");
       const names = new Set((recs || []).map((r) => r.name));
-      let n = 1; while (names.has("Поле " + n)) n++;
-      name = "Поле " + n; currentFieldName = name;
+      let n = 1; while (names.has(t("Поле ") + n)) n++;
+      name = t("Поле ") + n; currentFieldName = name;
       if (lastWorkContext) lastWorkContext.field = name;
       prev = null;
     }
@@ -2578,8 +2581,8 @@
     let recs = await fldAll();
     if (recs === null) { const o = lpAll(); recs = Object.keys(o).map((n) => ({ name: n })); }
     const names = new Set((recs || []).map((r) => r.name));
-    let n = 1; while (names.has("Поле " + n)) n++;
-    const name = "Поле " + n;
+    let n = 1; while (names.has(t("Поле ") + n)) n++;
+    const name = t("Поле ") + n;
     const now = Date.now();
     const rec = { name, field, params: collectParams(), exclusions: collectExclusions(), hazards: collectHazards(),
       created: now, updated: now, area_ha: lastFieldAreaHa || 0,
@@ -2587,7 +2590,7 @@
     const ok = await fldPut(rec);
     if (!ok) { try { lpSave(name, rec); } catch (e) { setMsg(t("Не вдалося зберегти: ") + e, "error"); return; } }
     currentFieldName = name;
-    setMsg(`Поле збережено автоматично як «${name}» (на цьому пристрої).`, "ok");
+    setMsg(tf(t("Поле збережено автоматично як «{0}» (на цьому пристрої)."), name), "ok");
   });
 
   $("load-project").addEventListener("click", async () => {
@@ -2601,22 +2604,22 @@
       const ha = r.area_ha ? ` · ${r.area_ha} га` : "";
       const d = r.updated ? " · " + new Date(r.updated).toISOString().slice(0, 10) : "";
       const dn = +(r.done_ha) || 0, cc = r.completed_count | 0;
-      const prog = (dn > 0 || cc > 0) ? ` · зроблено ${dn.toFixed(1)} га · ×${cc}` : "";
+      const prog = (dn > 0 || cc > 0) ? tf(t(" · зроблено {0} га · ×{1}"), dn.toFixed(1), cc) : "";
       return `${i + 1}. ${r.name}${ha}${prog}${d}`;
     }).join("\n");
-    const ans = (prompt(`Поля на цьому пристрої:\n${list}\n\nНОМЕР — відкрити · «del N» — видалити · «file» — з файлу:`) || "").trim();
+    const ans = (prompt(tf(t("Поля на цьому пристрої:\n{0}\n\nНОМЕР — відкрити · «del N» — видалити · «file» — з файлу:"), list)) || "").trim();
     if (!ans) return;
     if (ans.toLowerCase() === "file") { $("load-file").click(); return; }
     const dm = ans.match(/^del\s+(\d+)$/i);
     if (dm) {
       const r = recs[+dm[1] - 1];
-      if (r) { if (!(await fldDelete(r.name))) { try { lpDelete(r.name); } catch (e) {} } setMsg(`Поле «${r.name}» видалено.`, "ok"); }
+      if (r) { if (!(await fldDelete(r.name))) { try { lpDelete(r.name); } catch (e) {} } setMsg(tf(t("Поле «{0}» видалено."), r.name), "ok"); }
       return;
     }
     const idx = parseInt(ans, 10) - 1;
     if (idx >= 0 && idx < recs.length) {
       applyProject(recs[idx]); currentFieldName = recs[idx].name;
-      setMsg(`Поле «${recs[idx].name}» завантажено.`, "ok");
+      setMsg(tf(t("Поле «{0}» завантажено."), recs[idx].name), "ok");
     } else setMsg(t("Невірний вибір."), "error");
   });
 
@@ -2676,7 +2679,7 @@
   function parseKmlContours(text) {
     const s = String(text || "").replace(/^﻿/, "").replace(/^\s+/, "");   // strip BOM + leading WS
     const doc = new DOMParser().parseFromString(s, "application/xml");
-    if (_kmlTags(doc, "parsererror").length) return { ok: false, error: "Файл не є коректним KML/XML (можливо, це KMZ-архів — розпакуй у .kml)." };
+    if (_kmlTags(doc, "parsererror").length) return { ok: false, error: t("Файл не є коректним KML/XML (можливо, це KMZ-архів — розпакуй у .kml).") };
     const out = [];
     const pms = _kmlTags(doc, "Placemark");
     const scopes = pms.length ? pms : [doc];
@@ -2703,8 +2706,8 @@
         });
       }
     });
-    if (!out.length) return { ok: false, error: "У KML не знайдено контуру (Polygon/LineString)." };
-    out.forEach((c, i) => { if (!c.name) c.name = "Контур " + (i + 1); });
+    if (!out.length) return { ok: false, error: t("У KML не знайдено контуру (Polygon/LineString).") };
+    out.forEach((c, i) => { if (!c.name) c.name = t("Контур ") + (i + 1); });
     return { ok: true, contours: out };
   }
   function _ptInRing(pt, ring) {         // ray-cast even-odd test (for union hole classification)
@@ -2723,7 +2726,7 @@
     if (!C) return { ok: false, error: t("Модуль об'єднання недоступний.") };
     let la = 0, lo = 0, n = 0;
     list.forEach((c) => c.ring.forEach((p) => { la += p.lat; lo += p.lng; n++; }));
-    if (!n) return { ok: false, error: "Порожньо." };
+    if (!n) return { ok: false, error: t("Порожньо.") };
     la /= n; lo /= n;
     const mlat = 111320, mlng = (111320 * Math.cos(la * Math.PI / 180)) || 1;
     const SC = 100, GAP = 20, D = GAP / 2;              // fill gaps (field roads) up to GAP metres
@@ -2736,7 +2739,7 @@
     let uni = new C.Paths(); cl.Execute(C.ClipType.ctUnion, uni, C.PolyFillType.pftNonZero, C.PolyFillType.pftNonZero);  // 2) union
     const co2 = new C.ClipperOffset(2, 0.25 * SC); co2.AddPaths(uni, C.JoinType.jtMiter, C.EndType.etClosedPolygon);
     let fin = new C.Paths(); co2.Execute(fin, -D * SC);             // 3) shrink back by D
-    if (!fin.length) return { ok: false, error: "Порожньо." };
+    if (!fin.length) return { ok: false, error: t("Порожньо.") };
     const outers = [], holes = [];
     fin.forEach((path) => { if (path.length >= 3) (C.Clipper.Area(path) > 0 ? outers : holes).push(toLL(path)); });
     list.forEach((c) => (c.holes || []).forEach((h) => { if (h.length >= 3) holes.push(h.slice()); }));  // keep exclusions
@@ -2799,7 +2802,7 @@
       const pb = poly.getBounds(); centers[i] = pb.getCenter();
       bounds = bounds ? bounds.extend(pb) : pb;
       (c.holes || []).forEach((h) => { if (h.length >= 3) L.polygon(h.map((p) => [p.lat, p.lng]), { color: "#ff4d4d", weight: 1.5, fillOpacity: 0.18, dashArray: "4 4", interactive: false }).addTo(importPickLayer); });
-      poly.bindTooltip("«" + esc(c.name) + "» — " + areas[i].toFixed(2) + " га · торкнись, щоб вибрати");
+      poly.bindTooltip("«" + esc(c.name) + "» — " + tf(t("{0} га · торкнись, щоб вибрати"), areas[i].toFixed(2)));
       poly.on("click", (e) => { L.DomEvent.stop(e); if (selected.has(i)) selected.delete(i); else selected.add(i); paint(i); refreshLabels(); updateBtn(); });
     });
     if (bounds) map.fitBounds(bounds, { padding: [50, 50] });
@@ -2814,7 +2817,7 @@
     b.style.cssText = "position:absolute;z-index:1000;left:50%;bottom:16px;transform:translateX(-50%);padding:12px 20px;border-radius:10px;border:none;color:#fff;font-size:15px;box-shadow:0 2px 10px rgba(0,0,0,.45);transition:opacity .15s";
     function updateBtn() {
       const n = selected.size;
-      b.textContent = n === 0 ? "Торкнись контуру на карті" : n === 1 ? "Працювати з полем" : "Об'єднати " + n + " контурів у одне";
+      b.textContent = n === 0 ? t("Торкнись контуру на карті") : n === 1 ? t("Працювати з полем") : tf(t("Об'єднати {0} контурів у одне"), n);
       b.disabled = n === 0;
       b.style.opacity = n === 0 ? "0.55" : "1";
       b.style.background = "#2d7ff9";
@@ -2824,20 +2827,20 @@
       if (!idxs.length) return;
       if (idxs.length === 1) {
         const c = contours[idxs[0]]; clearImportPick(); adoptContour(c); currentFieldName = c.name;
-        setMsg(t("Обрано «") + c.name + "». Автозбереження — при заливці в дрон.", "ok"); return;
+        setMsg(tf(t("Обрано «{0}». Автозбереження — при заливці в дрон."), c.name), "ok"); return;
       }
       if (!window.ClipperLib) { setMsg(t("Модуль об'єднання недоступний."), "error"); return; }
       const u = unionContours(idxs.map((n) => contours[n]));
       if (!u.ok) { setMsg(u.error, "error"); return; }
-      if (u.outers.length !== 1) { setMsg(t("Вибрані контури не суміжні — в одне суцільне поле не зливаються (") + u.outers.length + " окремих частин). Обери контури, що торкаються.", "error"); return; }
+      if (u.outers.length !== 1) { setMsg(tf(t("Вибрані контури не суміжні — в одне суцільне поле не зливаються ({0} окремих частин). Обери контури, що торкаються."), u.outers.length), "error"); return; }
       clearImportPick();
-      adoptContour({ name: "Об'єднане поле", ring: u.outers[0], holes: u.holes });
-      currentFieldName = "Об'єднане поле";
-      setMsg(t("Об'єднано ") + idxs.length + " контурів у одне поле.", "ok");
+      adoptContour({ name: t("Об'єднане поле"), ring: u.outers[0], holes: u.holes });
+      currentFieldName = t("Об'єднане поле");
+      setMsg(tf(t("Об'єднано {0} контурів у одне поле."), idxs.length), "ok");
     });
     map.getContainer().appendChild(b); importPickBtn = b;
     updateBtn();
-    setMsg(contours.length + " контурів у файлі — торкайся, щоб вибрати (один або кілька), далі кнопка знизу.", "ok");
+    setMsg(tf(t("{0} контурів у файлі — торкайся, щоб вибрати (один або кілька), далі кнопка знизу."), contours.length), "ok");
   }
   // ---- Recent imported KMLs: remember the last few files so re-importing is one tap
   // (the phone file picker buries KMLs deep — this saves the hunt). We store the file
@@ -2860,12 +2863,12 @@
     box.innerHTML = "";
     if (!list.length) { box.style.cssText = ""; return; }
     box.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0";
-    const lbl = document.createElement("span"); lbl.className = "hint"; lbl.textContent = "Недавні:"; lbl.style.margin = "0 2px 0 0"; box.appendChild(lbl);
+    const lbl = document.createElement("span"); lbl.className = "hint"; lbl.textContent = t("Недавні:"); lbl.style.margin = "0 2px 0 0"; box.appendChild(lbl);
     list.forEach((r) => {
       const chip = document.createElement("button");
       chip.className = "ghost"; chip.textContent = r.name;
       chip.style.cssText = "padding:4px 10px;font-size:13px;flex:0 0 auto";
-      chip.title = "Переімпортувати " + r.name;
+      chip.title = t("Переімпортувати ") + r.name;
       chip.addEventListener("click", () => importKmlText(r.text, r.name));
       box.appendChild(chip);
     });
@@ -3033,11 +3036,7 @@
     const r = resumeRemaining();
     if (r) {
       el.style.display = "";
-      el.textContent = "Збережено прогрес: пройдено " + r.idx + " з " + r.total +
-        " точок. Щоб продовжити — натисни «Старт місії» ТУТ (і на землі, і в повітрі): " +
-        "додаток заллє залишок (" + r.rest.length + " точок) і дрон підніметься на задану висоту, " +
-        "перш ніж летіти далі. УВАГА: якщо просто повернути AUTO тумблером на пульті, ArduPilot " +
-        "полетить до точки навскіс з поточної висоти — саме тому продовжуй через додаток.";
+      el.textContent = tf(t("Збережено прогрес: пройдено {0} з {1} точок. Щоб продовжити — натисни «Старт місії» ТУТ (і на землі, і в повітрі): додаток заллє залишок ({2} точок) і дрон підніметься на задану висоту, перш ніж летіти далі. УВАГА: якщо просто повернути AUTO тумблером на пульті, ArduPilot полетить до точки навскіс з поточної висоти — саме тому продовжуй через додаток."), r.idx, r.total, r.rest.length);
     } else { el.style.display = "none"; }
   }
   let _resumeSavedAt = 0;
@@ -3131,10 +3130,10 @@
               ok: true,
               ports: list.map((d) => ({
                 device: String(d.id),
-                desc: `${d.name} (${d.vid}:${d.pid})${d.driver ? "" : " — драйвер невідомий"}`,
+                desc: `${d.name} (${d.vid}:${d.pid})${d.driver ? "" : t(" — драйвер невідомий")}`,
               })),
             };
-          return { ok: true, ports: [], note: "USB-пристрій не знайдено — під'єднай політник кабелем (OTG) і онови." };
+          return { ok: true, ports: [], note: t("USB-пристрій не знайдено — під'єднай політник кабелем (OTG) і онови.") };
         } catch (e) { return { ok: true, ports: [] }; }
       }
       // Desktop browser (Chrome/Edge): list the serial ports the user already
@@ -3143,7 +3142,7 @@
       if (MAV_TRANSPORT.serialSupported()) {
         mavSerialPorts = await MAV_TRANSPORT.serialGetPorts();
         const ports = mavSerialPorts.map((p, i) => {
-          let d = "USB-послідовний пристрій";
+          let d = t("USB-послідовний пристрій");
           try {
             const info = p.getInfo && p.getInfo();
             if (info && info.usbVendorId != null)
@@ -3153,10 +3152,10 @@
           return { device: String(i), desc: d };
         });
         if (ports.length) return { ok: true, ports };
-        return { ok: true, ports: [], note: "Натисни «Вибрати пристрій» і обери свій політник у вікні браузера." };
+        return { ok: true, ports: [], note: t("Натисни «Вибрати пристрій» і обери свій політник у вікні браузера.") };
       }
       // Android browser (no Web Serial) / other: can't do direct USB here.
-      return { ok: true, ports: [], note: "Прямий USB недоступний у цьому браузері. На Android встанови APK (кнопка «Android» нижче) або під'єднайся через мережу (UDP/TCP)." };
+      return { ok: true, ports: [], note: t("Прямий USB недоступний у цьому браузері. На Android встанови APK (кнопка «Android» нижче) або під'єднайся через мережу (UDP/TCP).") };
     },
     async mav_connect(p) {
       if (!window.MAVLINK || !window.MAV_LINK) return { ok: false, error: t("MAVLink-модуль не завантажено.") };
@@ -3171,10 +3170,10 @@
           // Bluetooth LE to a SpeedyBee-style FC / BLE-UART module. slice(4), NOT
           // split(":") — the address is a MAC and is full of colons.
           if (!window.AndroidBle)
-            return { ok: false, error: "Bluetooth доступний лише в Android-застосунку (APK)." };
+            return { ok: false, error: t("Bluetooth доступний лише в Android-застосунку (APK).") };
           const addr = conn.slice(4);
           if (!addr)
-            return { ok: false, error: "BLE-пристрій не вибрано — натисни «Сканувати» і вибери зі списку." };
+            return { ok: false, error: t("BLE-пристрій не вибрано — натисни «Сканувати» і вибери зі списку.") };
           transport = await MAV_TRANSPORT.openAndroidBle(addr);
         } else if (conn.startsWith("udp:") && IS_ANDROID && window.AndroidUdp) {
           // Native UDP for the ELRS backpack over WiFi. Bind the given port on
@@ -3276,22 +3275,22 @@
             // nothing pre-selected — open the picker now (still inside the click
             // gesture, so Chrome shows it), then open whatever the user grants.
             try { port = await MAV_TRANSPORT.serialRequestPort(); }
-            catch (e) { return { ok: false, error: "Пристрій не вибрано. Натисни «Вибрати пристрій», обери політник у списку, тоді «Підключити»." }; }
+            catch (e) { return { ok: false, error: t("Пристрій не вибрано. Натисни «Вибрати пристрій», обери політник у списку, тоді «Підключити».") }; }
           }
           const baud = p && p.baud && p.baud !== "auto" ? parseInt(p.baud, 10) : 115200;
           transport = await MAV_TRANSPORT.openSerial(port, baud);
         } else if (navigator.usb) {
           transport = await MAV_TRANSPORT.openWebUSB();
         } else {
-          return { ok: false, error: "Цей браузер не підтримує USB. На Android потрібен Chrome; або під'єднайся через мережу (TCP/UDP до WiFi-моста)." };
+          return { ok: false, error: t("Цей браузер не підтримує USB. На Android потрібен Chrome; або під'єднайся через мережу (TCP/UDP до WiFi-моста).") };
         }
       } catch (e) {
         const m = (e && e.message) || String(e);
         if (/No device selected|cancell|not allowed|gesture/i.test(m))
-          return { ok: false, error: "Пристрій не вибрано (або діалог не відкрився). Натисни «Підключити» ще раз і обери порт у списку." };
-        return { ok: false, error: "USB-порт не відкрився: " + m + ". На Android Chrome частина польотників невидна для WebUSB (система перехоплює USB-serial) — тоді треба нативний APK або підключення через WiFi/мережу." };
+          return { ok: false, error: t("Пристрій не вибрано (або діалог не відкрився). Натисни «Підключити» ще раз і обери порт у списку.") };
+        return { ok: false, error: tf(t("USB-порт не відкрився: {0}. На Android Chrome частина польотників невидна для WebUSB (система перехоплює USB-serial) — тоді треба нативний APK або підключення через WiFi/мережу."), m) };
       }
-      try { await loadMavSpecs(); } catch (e) { return { ok: false, error: "Не вдалося завантажити MAVLink-специфікації." }; }
+      try { await loadMavSpecs(); } catch (e) { return { ok: false, error: t("Не вдалося завантажити MAVLink-специфікації.") }; }
       _mavLink = new MAV_LINK.MavLink();
       _mavLink.onLog = appLog;          // capture low-level MAVLink events into the diagnostic log
       appLog("jsMav connect: " + ((p && p.conn) || "cable"));
@@ -3299,16 +3298,16 @@
     },
     async mav_disconnect() { if (_mavLink) _mavLink.disconnect(); _mavLink = null; return { ok: true }; },
     async mav_status() { return _mavLink ? Object.assign({ ok: true }, _mavLink.status()) : { ok: false }; },
-    async mav_download_mission() { return _mavLink ? _mavLink.downloadMission() : { ok: false, error: "Немає звʼязку." }; },
+    async mav_download_mission() { return _mavLink ? _mavLink.downloadMission() : { ok: false, error: t("Немає звʼязку.") }; },
     // Re-read the FC's mission and compare it to what THIS session uploaded (#58).
     async mav_verify_mission(p) {
-      if (!_mavLink) return { ok: false, error: "Немає звʼязку." };
-      if (!_jsUploaded) return { ok: false, error: "У цій сесії місію не заливали — нема з чим порівняти." };
+      if (!_mavLink) return { ok: false, error: t("Немає звʼязку.") };
+      if (!_jsUploaded) return { ok: false, error: t("У цій сесії місію не заливали — нема з чим порівняти.") };
       return (p && p.verify === "count") ? _mavLink.verifyMissionCount(_jsUploaded.length)
         : _mavLink.verifyMission(_jsUploaded, 60000);
     },
     async mav_upload_mission(p) {
-      if (!_mavLink) return { ok: false, error: "Немає звʼязку." };
+      if (!_mavLink) return { ok: false, error: t("Немає звʼязку.") };
       // p.route (необовʼязково) — залити НЕ поточний план, а конкретний маршрут:
       // так працює продовження після заміни батареї (заливаємо ЗАЛИШОК як
       // повноцінну місію — з власним вертикальним зльотом на задану висоту).
@@ -3461,7 +3460,7 @@
             ? await _mavLink.verifyMissionCount(items.length)
             : await _mavLink.verifyMission(items, 60000);
           res.verify = v;
-          if (v.ok && !v.verified) res.verify_warning = "Зчитана місія не збігається — перевір.";
+          if (v.ok && !v.verified) res.verify_warning = t("Зчитана місія не збігається — перевір.");
         } catch (e) {
           res.verify = { ok: false, verified: false, error: (e && e.message) || String(e) };
           res.verify_incomplete = true;
@@ -3490,7 +3489,7 @@
               // Degenerate boundary after closing-vertex dedupe (<3 real vertices left) —
               // an EMPTY upload would send COUNT=0/type=1, which CLEARS any fence already
               // stored on the vehicle. Skip the upload entirely rather than risk that.
-              res.fence = { ok: false, error: "контур поля вироджений — замало вершин для геозони" };
+              res.fence = { ok: false, error: t("контур поля вироджений — замало вершин для геозони") };
             } else {
               const fres = await _mavLink.uploadMission(fenceItems, undefined, undefined, 1);
               res.fence = fres.ok
@@ -3515,7 +3514,7 @@
       return res;
     },
     async mav_command(p) {
-      if (!_mavLink) return { ok: false, error: "Немає звʼязку." };
+      if (!_mavLink) return { ok: false, error: t("Немає звʼязку.") };
       const action = p && p.action;
       if (action === "arm" || action === "disarm") {
         const want = action === "arm";
@@ -3525,31 +3524,31 @@
           await new Promise((z) => setTimeout(z, 200));
           if (_mavLink.status().armed === want) return { ok: true };
         }
-        const why = _mavLink.status().last_text || "стан моторів не змінився";
-        return { ok: false, error: (want ? "Увімкнення" : "Вимкнення") + " моторів не підтверджено: " + MAV_LINK.humanize(why) };
+        const why = _mavLink.status().last_text || t("стан моторів не змінився");
+        return { ok: false, error: tf(want ? t("Увімкнення моторів не підтверджено: {0}") : t("Вимкнення моторів не підтверджено: {0}"), MAV_LINK.humanize(why)) };
       }
       if (action === "mode") return _mavLink.setMode(p.mode);
       if (action === "start") return _mavLink.missionStart();
       if (action === "pause") return _mavLink.missionPause();
       if (action === "continue") return _mavLink.missionContinue();
-      return { ok: false, error: "Невідома дія: " + action };
+      return { ok: false, error: t("Невідома дія: ") + action };
     },
     // Param read — the automatic BT-UART activation checks what currently owns
     // the UART before daring to overwrite it.
     async mav_get_param(p) {
-      if (!_mavLink) return { ok: false, error: "Немає звʼязку." };
+      if (!_mavLink) return { ok: false, error: t("Немає звʼязку.") };
       return _mavLink.getParam(p.name);
     },
     // Generic param write (PARAM_SET + read-back confirm) — used by the one-tap
     // BT-UART activation (set SERIALx_PROTOCOL/BAUD over USB-OTG/WiFi, no PC).
     async mav_set_param(p) {
-      if (!_mavLink) return { ok: false, error: "Немає звʼязку." };
+      if (!_mavLink) return { ok: false, error: t("Немає звʼязку.") };
       return _mavLink.setParam(p.name, p.value);
     },
     // MAV_CMD_PREFLIGHT_REBOOT_SHUTDOWN (246, param1=1) — reboot the autopilot
     // so a SERIALx_PROTOCOL change takes effect. Refused by ArduPilot when armed.
     async mav_reboot() {
-      if (!_mavLink) return { ok: false, error: "Немає звʼязку." };
+      if (!_mavLink) return { ok: false, error: t("Немає звʼязку.") };
       return _mavLink.command(246, [1]);
     },
   };
@@ -3638,8 +3637,8 @@
     let scanning = false;
     const LAST_KEY = "fmp_ble_last";
     function label(d, addr) {
-      const rssi = d.rssi != null ? " " + d.rssi + " дБм" : "";
-      return (d.name || "(без імені)") + rssi + " — " + addr;
+      const rssi = d.rssi != null ? " " + d.rssi + (LANG === "en" ? " dBm" : " дБм") : "";
+      return (d.name || t("(без імені)")) + rssi + " — " + addr;
     }
     function render() {
       const cur = list.value;
@@ -3703,7 +3702,7 @@
       try { r = window.AndroidBle.startScan(); } catch (e) { setMsg(t("BLE-скан недоступний: ") + e, "error"); return; }
       try {
         const j = JSON.parse(r);
-        if (j && j.ok === false) { setMsg(j.error || "Скан не запустився.", "error"); return; }
+        if (j && j.ok === false) { setMsg(j.error || t("Скан не запустився."), "error"); return; }
       } catch (e) {}
       setScanning(true);
       appLog("ble scan start");
@@ -3810,7 +3809,7 @@
           appLog("[auto-ble] BT-UART вже MAVLink (" + already.join(",") + ") — нічого робити");
           if (p.mac) {
             blePendingClear();
-            setMsg(t("Bluetooth уже налаштований (") + already.join(", ") + "), але минула BLE-спроба мовчала — надішли лог кнопкою «Лог».", "error");
+            setMsg(tf(t("Bluetooth уже налаштований ({0}), але минула BLE-спроба мовчала — надішли лог кнопкою «Лог»."), already.join(", ")), "error");
           }
         } else {
           appLog("[auto-ble] вільного/MSP UART не знайдено — нічого не чіпаю");
@@ -3826,7 +3825,7 @@
         await a.mav_set_param({ name: target + "_BAUD", value: 115 });
       blePendingClear();
       appLog("[auto-ble] " + target + " → MAVLink@115200, перезавантажую плату");
-      setMsg(t("Bluetooth налаштовано (") + target + "). Перезавантажую плату і перепідключусь сам…", "ok");
+      setMsg(tf(t("Bluetooth налаштовано ({0}). Перезавантажую плату і перепідключусь сам…"), target), "ok");
       const rr = await a.mav_reboot();
       if (!rr.ok) appLog("[auto-ble] reboot без ACK (" + (rr.error || t("таймаут")) + ") — чекаю довше");
       try { mavDisconnect(); } catch (e) {}
@@ -3885,13 +3884,13 @@
         mavSetControls(true);
         $("mav-hud").classList.remove("hidden");
         const bnote = r.baud ? ` (baud ${r.baud})` : "";
-        let wmsg = r.warning || "Підключено до дрона.";
+        let wmsg = r.warning || t("Підключено до дрона.");
         // A silent BLE link = the FC's BT-UART is not on MAVLink yet. Remember it:
         // the NEXT connection over a working link (USB-OTG/WiFi) configures the
         // UART automatically and re-connects over BLE — zero buttons.
         if (r.warning && conn.startsWith("ble:")) {
           if (window.__fmpBleMarkPending) window.__fmpBleMarkPending(conn.slice(4));
-          wmsg += " Політник мовчить — запамʼятав: підключись по USB-OTG або WiFi, і я налаштую Bluetooth сам і перепідключусь автоматично.";
+          wmsg += t(" Політник мовчить — запамʼятав: підключись по USB-OTG або WiFi, і я налаштую Bluetooth сам і перепідключусь автоматично.");
         }
         setMsg(wmsg + bnote, r.warning ? null : "ok");
         mavStartPolling();
@@ -3901,7 +3900,7 @@
           setTimeout(() => { try { window.__fmpAutoBleSetup(); } catch (e) {} }, 1500);
       } else {
         $("mav-connect").disabled = false;
-        setMsg((r && r.error) || "Не вдалося підключитись.", "error");
+        setMsg((r && r.error) || t("Не вдалося підключитись."), "error");
       }
     } catch (e) {
       $("mav-connect").disabled = false;
@@ -4053,7 +4052,7 @@
   }
 
   function fixName(f) {
-    return ({ 0: "немає", 1: "немає", 2: "2D", 3: "3D", 4: "DGPS", 5: "RTK-float", 6: "RTK-fix" })[f] || "?";
+    return ({ 0: t("немає"), 1: t("немає"), 2: "2D", 3: "3D", 4: "DGPS", 5: "RTK-float", 6: "RTK-fix" })[f] || "?";
   }
 
   let _seenBoots = 0;
@@ -4158,17 +4157,16 @@
       && Math.abs(s.lat) <= 85 && Math.abs(s.lon) <= 180
       && !(Math.abs(s.lat) < 0.01 && Math.abs(s.lon) < 0.01));
 
-    let raw = "ok", reason = "Сигнал у нормі";
+    let raw = "ok", reason = t("Сигнал у нормі");
     // ---- JAMMING (signal lost / starved) — only meaningful once we HAD a fix ----
     if (gpsGuard.hadFix && (fix == null || fix < 3)) {
       raw = "jam"; reason = t("GPS втрачено (немає 3D-фіксу) — ймовірне глушіння");
     } else if (gpsGuard.hadFix && fix != null && fix >= 3 && sats != null && sats <= 4) {
-      raw = "jam"; reason = "Критично мало супутників (" + sats + ") — ймовірне глушіння";
+      raw = "jam"; reason = tf(t("Критично мало супутників ({0}) — ймовірне глушіння"), sats);
     } else if (hdop != null && hdop > 5) {
-      raw = "jam"; reason = "Дуже погана точність GPS (HDOP " + hdop + ") — глушіння/перешкоди";
+      raw = "jam"; reason = tf(t("Дуже погана точність GPS (HDOP {0}) — глушіння/перешкоди"), hdop);
     } else if ((fix != null && fix >= 3 && sats != null && sats < 7) || (hdop != null && hdop > 2.5)) {
-      raw = "warn"; reason = "Слабкий сигнал (супутників " + (sats == null ? "?" : sats)
-        + ", HDOP " + (hdop == null ? "?" : hdop) + ")";
+      raw = "warn"; reason = tf(t("Слабкий сигнал (супутників {0}, HDOP {1})"), sats == null ? "?" : sats, hdop == null ? "?" : hdop);
     }
     // ---- SPOOFING (position jumps faster than the drone can possibly move) ----
     if (validPos) {
@@ -4183,9 +4181,8 @@
           // A genuine fix can't outrun the reported speed by much (allow noise + lag).
           if (dist > 25 && implied > repV * 3 + 8) {
             raw = "spoof";
-            reason = "Стрибок позиції " + Math.round(dist) + " м за " + dt.toFixed(1)
-              + "с (≈" + Math.round(implied) + " м/с) при швидкості " + repV.toFixed(0)
-              + " м/с — підозра на СПУФІНГ";
+            reason = tf(t("Стрибок позиції {0} м за {1} с (≈{2} м/с) при швидкості {3} м/с — підозра на СПУФІНГ"),
+              Math.round(dist), dt.toFixed(1), Math.round(implied), repV.toFixed(0));
           }
           gpsGuard.lastLat = s.lat; gpsGuard.lastLon = s.lon; gpsGuard.lastT = now;
         }
@@ -4204,7 +4201,7 @@
     else gpsGuard.threatSince = 0;
     let level = raw;
     if (rawThreat && (Date.now() - gpsGuard.threatSince) < 3000) {
-      level = "warn"; reason = "Перевіряю сигнал GPS…";   // suspected, not yet confirmed
+      level = "warn"; reason = t("Перевіряю сигнал GPS…");   // suspected, not yet confirmed
     }
 
     const threat = (level === "jam" || level === "spoof");
@@ -4250,11 +4247,11 @@
   }
 
   const GPS_GUARD_LABELS = {
-    off:    ["#6b7280", "Захист вимкнено"],
-    nolink: ["#6b7280", "Немає звʼязку з дроном"],
-    init:   ["#6b7280", "Очікую фікс GPS…"],
+    off:    ["#6b7280", t("Захист вимкнено")],
+    nolink: ["#6b7280", t("Немає звʼязку з дроном")],
+    init:   ["#6b7280", t("Очікую фікс GPS…")],
     ok:     ["#3fb27f", t("GPS у нормі")],
-    warn:   ["#ffd166", "Слабкий сигнал GPS"],
+    warn:   ["#ffd166", t("Слабкий сигнал GPS")],
     jam:    ["#ff3b30", t("ГЛУШІННЯ GPS")],
     spoof:  ["#ff3b30", t("СПУФІНГ GPS")],
   };
@@ -4265,7 +4262,7 @@
     const color = base[0], label = base[1];
     const detail = (lvl === "warn" || lvl === "jam" || lvl === "spoof") ? gpsGuard.reason : "";
     const detText = (lvl === "ok" && mavConnected)
-      ? ("фікс " + (gpsGuard.level === "ok" ? "3D" : "?") + ", супутників " + (lastStatus && lastStatus.sats != null ? lastStatus.sats : "?")
+      ? (tf(t("фікс {0}, супутників {1}"), gpsGuard.level === "ok" ? "3D" : "?", lastStatus && lastStatus.sats != null ? lastStatus.sats : "?")
          + (lastStatus && lastStatus.hdop != null ? ", HDOP " + lastStatus.hdop : ""))
       : detail;
     const showBanner = gpsGuard.enabled && (lvl === "jam" || lvl === "spoof") && !gpsGuard.acked;
@@ -4425,7 +4422,7 @@
       const spd = ac.avg_speed_ms != null ? num(ac.avg_speed_ms * 3.6, 1) : "—";  // km/h
       return `<tr>
         <td>${esc(r.date || "")}</td>
-        <td>${esc(r.field || "поле")}</td>
+        <td>${esc(r.field && r.field !== "поле" ? r.field : (LANG === "en" ? "field" : "поле"))}</td>
         <td>${ac.covered_ha != null ? num(ac.covered_ha, 2) : "—"}</td>
         <td>${ac.distance_m != null ? num(ac.distance_m / 1000, 2) : "—"}</td>
         <td>${ac.duration_s != null ? Math.round(ac.duration_s / 60) : "—"}</td>
@@ -4562,7 +4559,7 @@
     flightSummaries.push(flogSummary(rec));
     scheduleAutoSync("flight");      // #10: opt-in backup-sync — a finished flight is worth protecting
     const mins = Math.round(actual_duration / 60);
-    setMsg(`Політ записано (${mins} хв${rec.partial ? ", частковий" : ""}). Оцінки часу відкалібруються.`, "ok");
+    setMsg(tf(rec.partial ? t("Політ записано ({0} хв, частковий). Оцінки часу відкалібруються.") : t("Політ записано ({0} хв). Оцінки часу відкалібруються."), mins), "ok");
   }
   // #8: credit a finished flight to its field's cycle counters. Field is the one snapshotted
   // at ARM time (fr.work.field), not currentFieldName (which may change between upload and disarm).
@@ -4612,7 +4609,7 @@
     const all = await flogAll();
     if (!all.length) { setMsg(t("Журнал польотів порожній — ще не було записаних вильотів."), null); return; }
     await downloadBlob(`flightlog_${all.length}.json`, "application/json", JSON.stringify(all, null, 2));
-    setMsg(`Журнал експортовано (${all.length} вильотів).`, "ok");
+    setMsg(tf(t("Журнал експортовано ({0} вильотів)."), all.length), "ok");
   });
   // Work records -> CSV (date/field/area/time/battery…), one row per logged flight.
   function csvCell(v) {
@@ -4633,7 +4630,7 @@
     const all = await flogAll();
     if (!all.length) { setMsg(t("Журнал польотів порожній."), null); return; }
     await downloadBlob(`worklog_${all.length}.csv`, "text/csv;charset=utf-8", flightsToCsv(all));
-    setMsg(`Записи робіт експортовано (${all.length}) у CSV.`, "ok");
+    setMsg(tf(t("Записи робіт експортовано ({0}) у CSV."), all.length), "ok");
   });
 
   // HUD rows are built ONCE and then updated value-by-value (textContent), instead
@@ -4641,11 +4638,11 @@
   // steady DOM churn / layout cost during flight on phones. The untrusted fields
   // (mode, last_text) go through textContent, so escaping is intrinsic.
   const HUD_ROWS = [
-    ["link", "Лінк"], ["mode", "Режим"], ["armed", "Стан"], ["gps", "GPS"],
-    ["diag", "Телеметрія"],
-    ["battery", t("Батарея")], ["alt", "Висота"], ["speed", "Швидкість"], ["wp", "Точка"],
-    ["progress", "Прогрес"], ["tonext", "До точки"], ["remaining", "Лишилось"],
-    ["eta", "ETA"], ["finish", "До завершення"], ["land", "До посадки"], ["message", "Повідомл."],
+    ["link", t("Лінк")], ["mode", t("Режим")], ["armed", t("Стан")], ["gps", "GPS"],
+    ["diag", t("Телеметрія")],
+    ["battery", t("Батарея")], ["alt", t("Висота")], ["speed", t("Швидкість")], ["wp", t("Точка")],
+    ["progress", t("Прогрес")], ["tonext", t("До точки")], ["remaining", t("Лишилось")],
+    ["eta", "ETA"], ["finish", t("До завершення")], ["land", t("До посадки")], ["message", t("Повідомл.")],
     ["vio", "VIO"], ["violog", t("Журнал VIO")], ["crossing", t("Поправки")],
   ];
   let _hud = null;
@@ -4671,7 +4668,7 @@
     const prev = o.last[key];
     if (prev && prev.t === text && prev.c === color) return;
     o.last[key] = { t: text, c: color };
-    el.textContent = text;
+    el.textContent = LANG === "en" && typeof text === "string" ? enUnits(text) : text;
     if (color !== undefined) el.style.color = color || "";
   }
   function mavOverlayRender(s, p) {
@@ -4717,6 +4714,7 @@
     if (!r) return;
     if (r.lastShow !== show) { r.el.style.display = show ? "" : "none"; r.lastShow = show; }   // diff (#6)
     if (!show) return;
+    if (LANG === "en" && typeof value === "string") value = enUnits(value);
     if (r.val.textContent !== value) r.val.textContent = value;   // textContent = intrinsic escaping
     const c = color || "";
     if (r.lastColor !== c) { r.val.style.color = c; r.lastColor = c; }   // diff colour writes (#6)
@@ -4741,9 +4739,9 @@
     let diag = "", diagColor = null;
     if (s.connected) {
       const noStreams = s.lat == null && s.fix_type == null && s.battery_v == null && s.groundspeed == null;
-      if (noStreams) { diag = "лише heartbeat — потоки не йдуть (канал/ціль?)"; diagColor = "#ff7b72"; }
-      else if (s.fix_type === 0 || s.fix_type === 1) { diag = "потоки йдуть, але GPS без фіксу — під небо"; diagColor = "#e3b341"; }
-      else if (s.fix_type >= 2) { diag = "телеметрія + GPS"; diagColor = "#5fd3a3"; }
+      if (noStreams) { diag = t("лише heartbeat — потоки не йдуть (канал/ціль?)"); diagColor = "#ff7b72"; }
+      else if (s.fix_type === 0 || s.fix_type === 1) { diag = t("потоки йдуть, але GPS без фіксу — під небо"); diagColor = "#e3b341"; }
+      else if (s.fix_type >= 2) { diag = t("телеметрія + GPS"); diagColor = "#5fd3a3"; }
     }
     hudSet(rows, "diag", diag, diagColor, !!diag);
     hudSet(rows, "battery", s.battery_v != null
@@ -4884,9 +4882,9 @@
     const lead = Math.max(2, total - n - flownTail - (flownSplicePost || 0));
     let phase = "", targetIdx;
     if (c < lead) {                              // pre-AUTO / takeoff
-      targetIdx = homeOffset; phase = "зліт";
+      targetIdx = homeOffset; phase = t("зліт");
     } else if (flownHasRtl && flownHome && c >= lead + n) {
-      targetIdx = visited.length - 1; phase = "повертається додому";
+      targetIdx = visited.length - 1; phase = t("повертається додому");
     } else {
       targetIdx = homeOffset + (c - lead);       // coverage waypoint
     }
@@ -5195,7 +5193,7 @@
         verify: ($("mav-verify-fast") && $("mav-verify-fast").checked) ? "count" : "full",
       });
       appLog("[resume] результат заливки: " + JSON.stringify(r && { ok: r.ok, count: r.count, error: r.error }));
-      if (!r || !r.ok) { setMsg((r && r.error) || "Не вдалося залити залишок.", "error"); return; }
+      if (!r || !r.ok) { setMsg((r && r.error) || t("Не вдалося залити залишок."), "error"); return; }
       // Тепер у дроні саме залишок: план на карті і «залито» — це він.
       lastRoute = rem.rest.slice();
       flownRoute = upRest.slice();
@@ -5218,8 +5216,8 @@
       updateMissionStatus();
       const air = lastStatus && lastStatus.alt_rel != null && lastStatus.alt_rel > 1.5;
       const tail = air
-        ? "Натисни «Старт місії» — дрон підніметься вертикально на задану висоту і продовжить."
-        : "Увімкни мотори і натисни «Старт місії» — дрон злетить на задану висоту і продовжить.";
+        ? t("Натисни «Старт місії» — дрон підніметься вертикально на задану висоту і продовжить.")
+        : t("Увімкни мотори і натисни «Старт місії» — дрон злетить на задану висоту і продовжить.");
       const rv = r.verify;
       // tf()'s {0}/{1} template pattern (matching the full-upload verdicts above) instead of
       // building the string by concatenation — setMsg's whole-string t() lookup can never
@@ -5232,7 +5230,7 @@
         setMsg(tf(t("Залишок залито ({0} пунктів), але ПЕРЕВІРКА ЧИТАННЯМ НЕ ВДАЛАСЯ ({1}) — link заслабкий."),
           r.count, rv.error || t("таймаут")) + " " + tail, "warn");
       } else {
-        setMsg(t("Залишок залито (") + r.count + " пунктів). " + tail, "ok");
+        setMsg(tf(t("Залишок залито ({0} пунктів)."), r.count) + " " + tail, "ok");
       }
     } finally {
       $("mav-start").disabled = !mavConnected;
@@ -5271,7 +5269,7 @@
   if (_pauseBtn) _pauseBtn.addEventListener("click", async () => {
     const want = !missionPaused;
     const r = await mavCommand({ action: want ? "pause" : "continue" },
-                               want ? "Пауза місії" : "Продовження місії");
+                               want ? t("Пауза місії") : t("Продовження місії"));
     if (r && r.ok) { missionPaused = want; syncPauseBtn(); }
   });
 
@@ -5292,13 +5290,13 @@
     try {
       const r = await a.mav_command(payload);
       appLog("command result: " + JSON.stringify(r && { ok: r.ok, error: r.error }));
-      if (r && r.ok) { setMsg(`${label}: виконано.`, "ok"); return r; }
+      if (r && r.ok) { setMsg(tf(t("{0}: виконано."), label), "ok"); return r; }
       // The backend already returns a plain-language reason (incl. ArduPilot's
       // STATUSTEXT), so just show it.
-      setMsg(`${label}: ${(r && r.error) || "не вдалося"}`, "error");
+      setMsg(label + ": " + ((r && r.error) || t("не вдалося")), "error");
       return r;
     } catch (e) {
-      setMsg(`${label}: помилка ${e}`, "error");
+      setMsg(tf(t("{0}: помилка {1}"), label, e), "error");
       return null;
     }
   }
@@ -5314,13 +5312,13 @@
     const m = (lastStatus && lastStatus.mode) || "";
     if (NON_ARMABLE.includes(m)) {
       setMsg(tf(t("Режим {0} не дозволяє ARM — перемикаю на GUIDED…"), m), null);
-      await mavCommand({ action: "mode", mode: "GUIDED" }, "Режим GUIDED");
+      await mavCommand({ action: "mode", mode: "GUIDED" }, tf(t("Режим {0}"), "GUIDED"));
     }
     mavCommand({ action: "arm" }, "ARM");
   });
   $("mav-disarm").addEventListener("click", () => mavCommand({ action: "disarm" }, "DISARM"));
   $("mav-set-mode").addEventListener("click", () =>
-    mavCommand({ action: "mode", mode: $("mav-mode").value }, `Режим ${$("mav-mode").value}`));
+    mavCommand({ action: "mode", mode: $("mav-mode").value }, tf(t("Режим {0}"), $("mav-mode").value)));
   $("mav-rtl").addEventListener("click", () => mavCommand({ action: "mode", mode: "RTL" }, "RTL"));
 
   // ---- export the diagnostic log -------------------------------------------
@@ -5451,7 +5449,7 @@
     try { await navigator.clipboard.writeText(text); } catch (e) {}
     // Also offer share/download so the operator keeps a copy.
     if (navigator.share) {
-      try { await navigator.share({ title: "FMP лог", text }); } catch (e) {}
+      try { await navigator.share({ title: t("FMP лог"), text }); } catch (e) {}
     } else {
       try {
         const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
@@ -5468,7 +5466,7 @@
       setMsg(tf(t("Лог ({0} рядків) скопійовано в буфер. Щоб надіслати розробнику — «Надіслати поштою» або «Створити issue»."), LOG.length), "ok");
       return;
     }
-    setMsg(t("Лог (") + LOG.length + " рядків) " + (sent ? "надіслано на сервер для аналізу" : _aq ? "збережено — надішлеться автоматично, коли зʼявиться інтернет (скопійовано в буфер)" : t("на сервер не пішло — скопійовано в буфер")) + ".", sent ? "ok" : _aq ? "ok" : "error");
+    setMsg(t("Лог (") + LOG.length + t(" рядків) ") + (sent ? t("надіслано на сервер для аналізу") : _aq ? t("збережено — надішлеться автоматично, коли зʼявиться інтернет (скопійовано в буфер)") : t("на сервер не пішло — скопійовано в буфер")) + ".", sent ? "ok" : _aq ? "ok" : "error");
   }
   $("mav-log").addEventListener("click", exportLog);
 
@@ -5478,7 +5476,7 @@
   function mailUrl() {
     const full = buildLogReport(), cut = full.indexOf("\n--- події");
     const head = (cut < 0 ? full : full.slice(0, cut)).slice(0, 1500);
-    const title = "FMP " + APP_VERSION + " — звіт про помилку";
+    const title = "FMP " + APP_VERSION + t(" — звіт про помилку");
     for (let n = 60; ; n = Math.floor(n / 2)) {
       const body = head + "\n--- останні події (" + n + " з " + LOG.length + ") ---\n" + LOG.slice(LOG.length - n).join("\n");
       const url = "mailto:" + REPORT_EMAIL + "?subject=" + encodeURIComponent(title) + "&body=" + encodeURIComponent(body);
@@ -5502,11 +5500,11 @@
   function issueUrl(reportId) {
     const plat = IS_ANDROID ? "APK" : IS_IOS ? "iOS" : IS_QT ? "Qt-ПК" : "web";
     const errs = LOG.filter((l) => /JS ERROR|PROMISE REJECT|CONSOLE\.ERROR|\[ЧЕРВОНЕ\]|FAIL/.test(l)).map(scrubPublic);
-    const head = "версія: " + APP_VERSION + " " + plat + "\nпомилок у лозі: " + errs.length + "\n" +
-      (reportId ? "ID звіту: " + reportId + " (повний лог — у розробника, приватно)" : "повний лог не надіслано (немає інтернету)");
-    const title = "FMP " + APP_VERSION + " — звіт про помилку";
+    const head = (LANG === "en" ? "version: " : "версія: ") + APP_VERSION + " " + plat + t("\nпомилок у лозі: ") + errs.length + "\n" +
+      (reportId ? t("ID звіту: ") + reportId + t(" (повний лог — у розробника, приватно)") : t("повний лог не надіслано (немає інтернету)"));
+    const title = "FMP " + APP_VERSION + t(" — звіт про помилку");
     for (let n = 30; ; n = Math.floor(n / 2)) {
-      const body = head + "\n--- помилки (останні " + Math.min(n, errs.length) + ") ---\n" + errs.slice(errs.length - n).join("\n");
+      const body = head + t("\n--- помилки (останні ") + Math.min(n, errs.length) + ") ---\n" + errs.slice(errs.length - n).join("\n");
       const url = REPORT_REPO + "/issues/new?title=" + encodeURIComponent(title) + "&body=" + encodeURIComponent("```\n" + body + "\n```");
       if (url.length <= 7500 || n === 0) return url;   // GitHub rejects URLs past ~8 KB
     }
@@ -5610,14 +5608,14 @@
     if (!_isNewer(latest, APP_VERSION)) { setMsg(tf(t("У вас остання версія (v{0})."), APP_VERSION), "ok"); return; }
     // 3) Update, per platform.
     if (IS_ANDROID && window.AndroidUpdate && window.AndroidUpdate.download) {
-      setMsg(`Доступна v${latest}. Завантажую APK — встановлення почнеться автоматично, лише підтверди.`, "ok");
+      setMsg(tf(t("Доступна v{0}. Завантажую APK — встановлення почнеться автоматично, лише підтверди."), latest), "ok");
       try { window.AndroidUpdate.download(); }   // native builds the official URL itself
       catch (e) { setMsg(t("Не вдалося завантажити APK. Скачай вручну з вкладки «Додаток»."), "error"); }
       return;
     }
-    if (IS_QT) { setMsg(`Доступна v${latest}. На ПК відкрий додаток у Chrome/Edge — там завжди свіжа версія (і дрон по кабелю працює).`, "ok"); return; }
+    if (IS_QT) { setMsg(tf(t("Доступна v{0}. На ПК відкрий додаток у Chrome/Edge — там завжди свіжа версія (і дрон по кабелю працює)."), latest), "ok"); return; }
     // PWA / browser: refresh the service worker, then reload onto the new shell.
-    setMsg(`Доступна v${latest}. Оновлюю…`, "ok");
+    setMsg(tf(t("Доступна v{0}. Оновлюю…"), latest), "ok");
     try {
       const reg = navigator.serviceWorker && (await navigator.serviceWorker.getRegistration());
       if (reg) {
@@ -5860,7 +5858,7 @@
     setMsg(t("Зчитую місію з дрона…"), null);
     try {
       const r = await a.mav_download_mission();
-      if (!r || !r.ok) { setMsg(t("Не вдалося зчитати: ") + ((r && r.error) || "немає звʼязку"), "error"); return; }
+      if (!r || !r.ok) { setMsg(t("Не вдалося зчитати: ") + ((r && r.error) || t("немає звʼязку")), "error"); return; }
       const items = r.items || [];
       // Flight waypoints = NAV_WAYPOINT(16)/TAKEOFF(22) with real coords (skip
       // home seq0 and RTL which carry 0/0).
@@ -5877,8 +5875,8 @@
       }
       // Does it match the current plan?
       const flown = routeSig(flownRoute), plan = routeSig(planRoute());
-      let m = `На дроні: ${r.count} пунктів (${pts.length} точок маршруту) — показано блакитним.`;
-      if (plan && plan === flown) m = "" + m + " Збігається з планом.";
+      let m = tf(t("На дроні: {0} пунктів ({1} точок маршруту) — показано блакитним."), r.count, pts.length);
+      if (plan && plan === flown) m += t(" Збігається з планом.");
       setMsg(m, "ok");
     } catch (e) { setMsg(t("Помилка зчитування: ") + e, "error"); }
   });
@@ -5890,8 +5888,7 @@
     }
     // Don't fly a stale mission: warn hard if the plan differs from what we uploaded.
     if (routeSig(planRoute()) !== routeSig(flownRoute)) {
-      if (!confirm(t("У дроні НЕ поточний план (або місію не залито). Спершу натисни ") +
-                   "«Залити місію». Все одно запустити те, що ЗАРАЗ у дроні?")) return;
+      if (!confirm(t("У дроні НЕ поточний план (або місію не залито). Спершу натисни «Залити місію». Все одно запустити те, що ЗАРАЗ у дроні?"))) return;
     }
     // For a clean "climb straight up, then fly", the drone must start from the
     // ground — otherwise ArduCopter skips the vertical takeoff.
@@ -5906,25 +5903,22 @@
       // горизонтально. Саме цього бракувало, коли AUTO вмикали з пульта: тоді
       // ArduCopter летить прямою 3D-лінією до точки з тієї висоти, де він є.
       const where = airborne
-        ? "Дрон у повітрі: він підніметься ВЕРТИКАЛЬНО на задану висоту, а тоді полетить далі."
-        : "Дрон злетить на задану висоту і продовжить обробіток.";
-      if (confirm(t("Продовжити з місця зупинки?\n\nПройдено ") + rem.idx + " з " + rem.total +
-                  " точок. Заллю залишок (" + rem.rest.length + " точок).\n" + where +
-                  "\n\n«Скасувати» = почати поле спочатку.")) {
+        ? t("Дрон у повітрі: він підніметься ВЕРТИКАЛЬНО на задану висоту, а тоді полетить далі.")
+        : t("Дрон злетить на задану висоту і продовжить обробіток.");
+      if (confirm(tf(t("Продовжити з місця зупинки?\n\nПройдено {0} з {1} точок. Заллю залишок ({2} точок).\n{3}\n\n«Скасувати» = почати поле спочатку."), rem.idx, rem.total, rem.rest.length, where))) {
         resumeUploadRemainder(rem);
         return;
       }
       resumeClear();   // оператор обрав почати спочатку
     }
-    let warn = "Запустити місію в AUTO? Апарат полетить за маршрутом.";
+    let warn = t("Запустити місію в AUTO? Апарат полетить за маршрутом.");
     if (airborne) {
-      warn = "Дрон уже в повітрі. Місія почнеться з вертикального набору на задану " +
-             "висоту над поточною точкою, і лише тоді він піде по маршруту. Запустити?";
+      warn = t("Дрон уже в повітрі. Місія почнеться з вертикального набору на задану висоту над поточною точкою, і лише тоді він піде по маршруту. Запустити?");
     }
     if (confirm(warn)) {
       // Switch to AUTO, then start (the backend resets to the takeoff first).
-      mavCommand({ action: "mode", mode: "AUTO" }, "Режим AUTO").then(() =>
-        mavCommand({ action: "start" }, "Старт місії"));
+      mavCommand({ action: "mode", mode: "AUTO" }, tf(t("Режим {0}"), "AUTO")).then(() =>
+        mavCommand({ action: "start" }, t("Старт місії")));
     }
   });
 
@@ -6134,7 +6128,7 @@
     return L.divIcon({ className: "vio-home", iconSize: [26, 26], iconAnchor: [13, 13],
       html: '<div style="position:relative;width:26px;height:26px;border-radius:50%;' +
         'background:#1e88e5;border:2px solid #fff;color:#fff;font:bold 13px/22px sans-serif;' +
-        'text-align:center">Д' + arrow + '</div>' });
+        'text-align:center">' + (LANG === "en" ? "H" : "Д") + arrow + '</div>' });
   }
   function vioClearMap() {
     if (vioHomeMarker) { map.removeLayer(vioHomeMarker); vioHomeMarker = null; }
