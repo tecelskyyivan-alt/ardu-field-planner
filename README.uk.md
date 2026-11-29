@@ -110,7 +110,7 @@ FMP планує маршрут на телефоні, який у тебе вж
 
 [Обговорення](https://github.com/tecelskyyivan-alt/ardu-field-planner/discussions) ·
 [Повідомити про проблему](https://github.com/tecelskyyivan-alt/ardu-field-planner/issues/new/choose) ·
-**teselskyy@gmail.com**
+**teselskyy@gmail.com** — Іван Тесельський
 
 Модель дрона й площа поля допоможуть, але й один рядок уже цінний.
 
@@ -123,4 +123,4 @@ FMP планує маршрут на телефоні, який у тебе вж
 [Налаштування ELRS-бекпака](docs/elrs-backpack-browser.md) ·
 [Безпека](SECURITY.md) ·
 [Сторонні компоненти](THIRD_PARTY.md) ·
-Ліцензія **GPLv3**
+Ліцензія **GPLv3** · © 2026 Іван Тесельський

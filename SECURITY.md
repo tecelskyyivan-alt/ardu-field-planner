@@ -8,6 +8,8 @@ keep visual line-of-sight and a manual override, and follow local drone and pest
 regulations. Provided **with no warranty** (GPLv3). Use at your own risk.
 
 ## Reporting a vulnerability
+Maintainer: Ivan Teselskyi (Іван Тесельський).
+
 Please report security issues **privately** via GitHub → *Security* →
 *Report a vulnerability* (private advisory), not as a public issue. We aim to respond
 within a reasonable time and will credit reporters unless they prefer otherwise.
