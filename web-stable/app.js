@@ -18,7 +18,7 @@
      || /FMPiOS/.test(navigator.userAgent || ""));
   // Visible build tag so you can confirm an update actually landed (the APK does
   // NOT auto-update — you must reinstall it; the PWA updates on reopen).
-  const APP_VERSION = "2.5.117";
+  const APP_VERSION = "2.5.118";
   // The deployed app on the VPS — used by the APK (different origin, native fetch)
   // to check for / download updates. The PWA/desktop use same-origin paths.
   const VPS_BASE = "";  // self-host: optional external server for logs/updates; empty = same-origin only
@@ -285,13 +285,13 @@
 
   L.control.layers(
     {
-      "Супутник + назви (Google)": hybrid,
-      "Esri супутник + назви": esriHybrid,
-      "Схема (назви)": streets,
-      "Карта висот (рельєф)": topoRelief,
+      [t("Супутник + назви (Google)")]: hybrid,
+      [t("Esri супутник + назви")]: esriHybrid,
+      [t("Схема (назви)")]: streets,
+      [t("Карта висот (рельєф)")]: topoRelief,
     },
     // «Висоти поля» — an OVERLAY toggle so it shows ON the satellite (doesn't replace it).
-    { "Висоти поля (макс · мін · перепад)": elevOverlay },
+    { [t("Висоти поля (макс · мін · перепад)")]: elevOverlay },
     // Collapsed (a small icon) on phones so it doesn't cover half the map;
     // expanded on desktop where there's room.
     { position: "topright", collapsed: window.innerWidth <= 760 }
@@ -4422,7 +4422,7 @@
       const spd = ac.avg_speed_ms != null ? num(ac.avg_speed_ms * 3.6, 1) : "—";  // km/h
       return `<tr>
         <td>${esc(r.date || "")}</td>
-        <td>${esc(r.field || "поле")}</td>
+        <td>${esc(r.field && r.field !== "поле" ? r.field : (LANG === "en" ? "field" : "поле"))}</td>
         <td>${ac.covered_ha != null ? num(ac.covered_ha, 2) : "—"}</td>
         <td>${ac.distance_m != null ? num(ac.distance_m / 1000, 2) : "—"}</td>
         <td>${ac.duration_s != null ? Math.round(ac.duration_s / 60) : "—"}</td>
@@ -5449,7 +5449,7 @@
     try { await navigator.clipboard.writeText(text); } catch (e) {}
     // Also offer share/download so the operator keeps a copy.
     if (navigator.share) {
-      try { await navigator.share({ title: "FMP лог", text }); } catch (e) {}
+      try { await navigator.share({ title: t("FMP лог"), text }); } catch (e) {}
     } else {
       try {
         const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
@@ -5466,7 +5466,7 @@
       setMsg(tf(t("Лог ({0} рядків) скопійовано в буфер. Щоб надіслати розробнику — «Надіслати поштою» або «Створити issue»."), LOG.length), "ok");
       return;
     }
-    setMsg(t("Лог (") + LOG.length + " рядків) " + (sent ? "надіслано на сервер для аналізу" : _aq ? "збережено — надішлеться автоматично, коли зʼявиться інтернет (скопійовано в буфер)" : t("на сервер не пішло — скопійовано в буфер")) + ".", sent ? "ok" : _aq ? "ok" : "error");
+    setMsg(t("Лог (") + LOG.length + t(" рядків) ") + (sent ? t("надіслано на сервер для аналізу") : _aq ? t("збережено — надішлеться автоматично, коли зʼявиться інтернет (скопійовано в буфер)") : t("на сервер не пішло — скопійовано в буфер")) + ".", sent ? "ok" : _aq ? "ok" : "error");
   }
   $("mav-log").addEventListener("click", exportLog);
 
@@ -5476,7 +5476,7 @@
   function mailUrl() {
     const full = buildLogReport(), cut = full.indexOf("\n--- події");
     const head = (cut < 0 ? full : full.slice(0, cut)).slice(0, 1500);
-    const title = "FMP " + APP_VERSION + " — звіт про помилку";
+    const title = "FMP " + APP_VERSION + t(" — звіт про помилку");
     for (let n = 60; ; n = Math.floor(n / 2)) {
       const body = head + "\n--- останні події (" + n + " з " + LOG.length + ") ---\n" + LOG.slice(LOG.length - n).join("\n");
       const url = "mailto:" + REPORT_EMAIL + "?subject=" + encodeURIComponent(title) + "&body=" + encodeURIComponent(body);
@@ -5500,11 +5500,11 @@
   function issueUrl(reportId) {
     const plat = IS_ANDROID ? "APK" : IS_IOS ? "iOS" : IS_QT ? "Qt-ПК" : "web";
     const errs = LOG.filter((l) => /JS ERROR|PROMISE REJECT|CONSOLE\.ERROR|\[ЧЕРВОНЕ\]|FAIL/.test(l)).map(scrubPublic);
-    const head = "версія: " + APP_VERSION + " " + plat + "\nпомилок у лозі: " + errs.length + "\n" +
-      (reportId ? "ID звіту: " + reportId + " (повний лог — у розробника, приватно)" : "повний лог не надіслано (немає інтернету)");
-    const title = "FMP " + APP_VERSION + " — звіт про помилку";
+    const head = (LANG === "en" ? "version: " : "версія: ") + APP_VERSION + " " + plat + t("\nпомилок у лозі: ") + errs.length + "\n" +
+      (reportId ? t("ID звіту: ") + reportId + t(" (повний лог — у розробника, приватно)") : t("повний лог не надіслано (немає інтернету)"));
+    const title = "FMP " + APP_VERSION + t(" — звіт про помилку");
     for (let n = 30; ; n = Math.floor(n / 2)) {
-      const body = head + "\n--- помилки (останні " + Math.min(n, errs.length) + ") ---\n" + errs.slice(errs.length - n).join("\n");
+      const body = head + t("\n--- помилки (останні ") + Math.min(n, errs.length) + ") ---\n" + errs.slice(errs.length - n).join("\n");
       const url = REPORT_REPO + "/issues/new?title=" + encodeURIComponent(title) + "&body=" + encodeURIComponent("```\n" + body + "\n```");
       if (url.length <= 7500 || n === 0) return url;   // GitHub rejects URLs past ~8 KB
     }
