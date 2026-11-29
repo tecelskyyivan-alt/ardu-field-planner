@@ -74,8 +74,9 @@ tank-refill planning — the route engine can do both, the app does not ask for 
    Or install the **[Android APK](https://github.com/tecelskyyivan-alt/ardu-field-planner/releases/latest)**
    (allow install from unknown sources; updates install over the old version, your fields stay).
    **To update the Android app: tap the version number** («v2.5.x APK», top of the panel) — it
-   checks for a new release, downloads it and asks to install. The app does not check by
-   itself. The browser version updates on its own the next time you open it.
+   checks for a new release, downloads it and asks to install. From 2.5.121 the app looks for a
+   new release once a day and turns the version label green («v… → v… · update»); older versions
+   do not check by themselves. The browser version updates on its own the next time you open it.
 2. Draw your field, add cut-outs, set swath width and altitude — the route appears.
 3. **Export** the mission for Mission Planner / QGC, or **connect** and upload straight to the drone.
 
@@ -87,7 +88,7 @@ without internet; the satellite map, terrain zones and automatic power-line sear
 | satellite map (`server.arcgisonline.com`) | pre-cache the area — then it works offline |
 | terrain zones (`api.open-meteo.com`) | no terrain zones; the route still builds |
 | **automatic power-line search** (OpenStreetMap: `overpass-api.de`, `overpass.openstreetmap.fr`, `overpass.kumi.systems`) | **no lines found — draw them by hand** |
-| bug report: «Create issue» and the backpack-firmware download (`github.com`) | button only; nothing in the field depends on it |
+| bug report: «Create issue» and the backpack-firmware download (`github.com`); the Android app asks `api.github.com` for the latest version once a day | nothing in the field depends on it |
 | sending the app log to the developer (`script.google.com`) | browser: button only. Android / iOS app: also sent automatically after an error and when the app goes to the background; queued and sent later when offline |
 
 ## Platforms

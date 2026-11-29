@@ -113,5 +113,43 @@ check("app.js IIFE evaluates to the end without throwing" + (bootError ? "  → 
 // global was undefined during the 2.5.72 incident):
 check("late-file boot marker present (window.__fmpImportKml)", typeof sandbox.__fmpImportKml === "function");
 
+// ---- the Android app looks for a new release by itself and marks the version label ----
+// (2.5.121: nothing told an APK user that a release existed; a tablet sat four versions behind.)
+async function androidBoot({ latest, online = true, checkedAgoMs = null }) {
+  const cls = new Set(), el = { textContent: "", classList: { add: (c) => cls.add(c), remove() {}, toggle() {}, contains: (c) => cls.has(c) }, style: {}, addEventListener() {} };
+  const store = new Map(); let asked = 0;
+  if (checkedAgoMs != null) store.set("fmp_upd_checked", String(Date.now() - checkedAgoMs));
+  const sb = Object.assign({}, sandbox, {
+    localStorage: { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) },
+    navigator: Object.assign({}, sandbox.navigator, { onLine: online }),
+    document: new Proxy({}, { get: (t, q) => (q === "getElementById" ? (id) => (id === "plan-ver" ? el : documentStub.getElementById(id)) : documentStub[q]), set: () => true }),
+    setTimeout: (f, ms) => setTimeout(f, ms >= 5000 ? 20 : ms),          // the 8 s start delay, shortened
+    AndroidSerial: makeStub("AndroidSerial"),
+  });
+  sb.AndroidUpdate = { check() { asked++; setTimeout(() => sb.__updateCheckResult(latest), 5); }, download() {} };
+  sb.window = sb; sb.globalThis = sb; sb.self = sb;
+  vm.runInNewContext(src, sb, { filename: "app.js", timeout: 30000 });
+  await new Promise((r) => setTimeout(r, 400));
+  return { text: el.textContent, marked: cls.has("upd"), asked, store };
+}
+const appVer = (src.match(/const APP_VERSION = "([^"]+)"/) || [])[1];
+{
+  const r = await androidBoot({ latest: "99.0.0" });
+  check("[update] newer release -> version label marked (" + r.text + ")", r.marked && r.text.includes("99.0.0") && r.asked === 1);
+  check("[update] the check time and the version are remembered", r.store.has("fmp_upd_checked") && r.store.get("fmp_upd_latest") === "99.0.0");
+}
+{
+  const r = await androidBoot({ latest: appVer });
+  check("[update] same version -> label untouched", !r.marked && r.asked === 1);
+}
+{
+  const r = await androidBoot({ latest: "99.0.0", checkedAgoMs: 3600 * 1000 });
+  check("[update] checked an hour ago -> no second request today", r.asked === 0);
+}
+{
+  const r = await androidBoot({ latest: "99.0.0", online: false });
+  check("[update] offline -> no request, no mark", r.asked === 0 && !r.marked);
+}
+
 console.log("\nRESULT: " + (failed ? failed + " FAILURE(S)" : "ALL CHECKS PASSED"));
 process.exit(failed ? 1 : 0);

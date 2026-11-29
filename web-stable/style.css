@@ -556,6 +556,8 @@ button.active { background: var(--accent-fill); color: #fff; border-color: var(-
 .area-label.field span { font-size: 11px; font-weight: 600; line-height: 1.25; white-space: normal; border-color: rgba(63, 128, 255, .65); }
 
 .ver-chip { opacity: 0.65; font-size: 0.82em; cursor: pointer; }
+/* a newer release exists: the label is the update button, make it look like one */
+.ver-chip.upd, #app-ver.upd { opacity: 1; background: #2ea44f; color: #fff; padding: 2px 8px; border-radius: 10px; font-weight: 600; }
 
 /* Privacy-policy link at the foot of the panel (store requirement + plain good manners). */
 .legal { margin: 18px 0 0; padding-top: 12px; border-top: 1px solid var(--line-soft);
