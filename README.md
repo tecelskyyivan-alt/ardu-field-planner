@@ -73,6 +73,9 @@ tank-refill planning — the route engine can do both, the app does not ask for 
    works on PC, Android and iPhone; "Install" it as an app to use offline.
    Or install the **[Android APK](https://github.com/tecelskyyivan-alt/ardu-field-planner/releases/latest)**
    (allow install from unknown sources; updates install over the old version, your fields stay).
+   **To update the Android app: tap the version number** («v2.5.x APK», top of the panel) — it
+   checks for a new release, downloads it and asks to install. The app does not check by
+   itself. The browser version updates on its own the next time you open it.
 2. Draw your field, add cut-outs, set swath width and altitude — the route appears.
 3. **Export** the mission for Mission Planner / QGC, or **connect** and upload straight to the drone.
 

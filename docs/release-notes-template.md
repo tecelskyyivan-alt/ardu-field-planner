@@ -14,8 +14,9 @@ report caused a change — that is what makes people report again.
 **Fixed**
 - <symptom as the operator saw it> (#<issue>)
 
-**Download** — APK below · web version updates by itself:
-https://tecelskyyivan-alt.github.io/ardu-field-planner/
+**How to update** — Android app: **tap the version number** («vX.Y.Z APK», top of the panel);
+it downloads the new APK and asks to install. The app does not check by itself. The web
+version updates on its own: https://tecelskyyivan-alt.github.io/ardu-field-planner/
 
 ---
 
@@ -25,7 +26,9 @@ https://tecelskyyivan-alt.github.io/ardu-field-planner/
 **Виправлено**
 - <симптом, як його бачив оператор> (#<issue>)
 
-APK — нижче · веб-версія оновлюється сама.
+**Як оновити** — у застосунку Android **натисни на номер версії** («vX.Y.Z APK» угорі панелі):
+він завантажить новий APK і запропонує встановити. Сам застосунок оновлень не перевіряє.
+Веб-версія оновлюється сама.
 ```
 
 After publishing: one post in Discussions → Announcements, same text.
