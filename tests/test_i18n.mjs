@@ -109,5 +109,24 @@ check("i18n.js loaded and non-trivial", !!TR && Object.keys(TR).length > 300);
   unresolved.forEach((s) => console.log("        unresolved: " + JSON.stringify(s)));
 }
 
+// ---- 7. planning-engine errors reach the user through setMsg() → t() (#88) -----------
+// engine/api.py returns Ukrainian text; an EN user saw «Не вдалося побудувати проходи…».
+{
+  const TR_RE = globalThis.window.FMP_TR_RE || [];
+  const tAll = (s) => (t(s) !== s ? t(s) : (TR_RE.find(([re]) => re.test(s)) ? s.replace(TR_RE.find(([re]) => re.test(s))[0], TR_RE.find(([re]) => re.test(s))[1]) : s));
+  const api = fs.readFileSync(here("../web-stable/engine/api.py"), "utf8");
+  const msgs = [...api.matchAll(/"error":\s*\(?\s*((?:"[^"\n]*"\s*)+)/g)]
+    .map((m) => [...m[1].matchAll(/"([^"\n]*)"/g)].map((x) => x[1]).join(""))
+    .filter((s) => CYR.test(s))
+    .map((s) => s.replace(/%\.0f/g, "123").replace(/%s/g, "why"));
+  const left = [...new Set(msgs)].filter((s) => CYR.test(tAll(s)));
+  check(`engine errors have EN text (${msgs.length} found, ${left.length} untranslated)`, msgs.length >= 8 && left.length === 0);
+  left.forEach((s) => console.log("        " + s));
+  check("blocked pop-up has its own EN message", /pop-ups/.test(t("Браузер заблокував вікно моста — дозволь спливні вікна для цього сайту.")));
+  check("a blocked pop-up is not reported as a silent backpack",
+    /заблокував вікно\/\.test\(\(e && e\.message\)[^\n]*return \{ ok: false, error: t\(e\.message\)/.test(appSrc));
+  check("power-line search has a mirror besides overpass-api.de and kumi", appSrc.includes("overpass.openstreetmap.fr/api/interpreter"));
+}
+
 console.log("\nRESULT: " + (failed ? failed + " FAILURE(S)" : "ALL CHECKS PASSED"));
 process.exit(failed ? 1 : 0);

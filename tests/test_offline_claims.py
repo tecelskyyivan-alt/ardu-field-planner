@@ -27,7 +27,8 @@ ALLOWED_HOSTS = {
     "server.arcgisonline.com": "satellite basemap tiles (pre-cacheable per field)",
     "api.open-meteo.com": "elevation grid for the terrain altitude-limit zones",
     "overpass-api.de": "OSM power-line search (SAFETY: no ЛЕП found offline)",
-    "overpass.kumi.systems": "OSM power-line search, second mirror",
+    "overpass.openstreetmap.fr": "OSM power-line search, second mirror",
+    "overpass.kumi.systems": "OSM power-line search, third mirror",
     "github.com": "«Create issue» button and the backpack-firmware link (user-triggered)",
     "script.google.com": "sending the app log to the developer (user-triggered; queued offline in the APK)",
 }

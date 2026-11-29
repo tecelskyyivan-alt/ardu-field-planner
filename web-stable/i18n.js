@@ -771,4 +771,22 @@ Object.assign(window.FMP_TR, {
   "Компас здоровий.": "Compass healthy.",
   "Компас нездоровий — без GPS курс лише з нього: калібрування (А3) до зльоту.": "Compass unhealthy — without GPS it is the only heading: calibrate it (A3) before take-off.",
   "Постав дім точно там, де дрон стоятиме на старті. При заливці місії FMP запише його у FC як точку відліку (origin) — далі Pi і FC беруть її самі; курс дає компас.": "Put home exactly where the drone will stand at take-off. On upload FMP writes it to the FC as the origin — the Pi and the FC take it from there; heading comes from the compass.",
+  // ---- planning-engine errors (engine/api.py) — shown through setMsg(), #88 ----
+  "Потрібно щонайменше 3 точки полігону.": "The field contour needs at least 3 points.",
+  "Забагато ліній поділу — зменши кількість секторів.": "Too many split lines — use fewer sectors.",
+  "Сектор замалий для покриття — змісти лінію поділу або зменши крок/відступ.": "A sector is too small to cover — move the split line or reduce the spacing / edge margin.",
+  "Поле замале для цього кроку — зменши крок або відступ.": "The field is too small for this spacing — reduce the spacing or the edge margin.",
+  "Не вдалося побудувати проходи — спробуй менший крок або інший кут.": "Couldn't build the passes — try a smaller spacing or another pass angle.",
+  "Вкажи порт/адресу (напр. COM7 або udp:127.0.0.1:14550).": "Enter a port or address (e.g. COM7 or udp:127.0.0.1:14550).",
+  "Спочатку побудуй маршрут.": "Build the route first.",
+  "image_b64 не декодується як base64.": "The photo could not be decoded (bad base64).",
+  "Браузер заблокував вікно моста — дозволь спливні вікна для цього сайту.": "The browser blocked the connection window — allow pop-ups for this site and press Connect again.",
 });
+
+// Messages with numbers inside: t() tries these after the exact table. [RegExp, EN].
+window.FMP_TR_RE = [
+  [/^Поле завелике: (\d+) га \(межа (\d+) га\)\. Схоже, контур намальовано на віддаленій карті — наблизь карту до поля й намалюй контур ще раз\.$/,
+    "The field is too large: $1 ha (limit $2 ha). The contour was probably drawn on a zoomed-out map — zoom in to the field and draw it again."],
+  [/^Фото-імпорт недоступний на цьому пристрої \(потрібен сервер з OpenCV\/tesseract\): ([\s\S]*)$/,
+    "Photo import is not available on this device (it needs a server with OpenCV/tesseract): $1"],
+];
