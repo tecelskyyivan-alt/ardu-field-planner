@@ -76,7 +76,7 @@
         // Small, in the bottom-right corner; FMP takes the focus back once the link is up.
         const left = (screen.availLeft || 0) + screen.availWidth - 340, top = (screen.availTop || 0) + screen.availHeight - 150;
         relayWin = window.open(urls[i], "fmp-udp-relay", "popup,width=320,height=110,left=" + left + ",top=" + top);
-        if (!relayWin) throw new Error("Браузер заблокував вікно моста — дозволь спливні вікна для цього сайту.");
+        if (!relayWin) throw Object.assign(new Error("Браузер заблокував вікно моста — дозволь спливні вікна для цього сайту."), { code: "popup-blocked" });
       } else relayWin.location.href = urls[i];
       relayOrigin = origins[i];
       try { await relayHandshake(relayWin, origins[i], msAt(i), urls[i]); w = relayWin; url = urls[i]; }

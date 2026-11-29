@@ -3209,6 +3209,12 @@
             try { localStorage.setItem("fmp_backpack_host", tr.url.split("/")[2]); } catch (e) {}
             appLog("backpack relay: " + tr.url);
           };
+          // #88: a blocked pop-up is not a silent backpack — say what to allow, not "flash it".
+          const popupBlocked = (e) => {
+            if (!e || e.code !== "popup-blocked") return null;
+            appLog("backpack relay: " + e.message);
+            return { ok: false, error: t(e.message) };
+          };
           const bpFailed = (e) => {
             // Can't tell a stock backpack from no backpack here (the relay is cross-origin):
             // either way the fix is the FMP backpack firmware — show how, with the download.
@@ -3221,8 +3227,7 @@
               bpRemember(transport);
             }
             catch (e) {
-              // #88: a blocked pop-up is not a silent backpack — say what to allow, not "flash it".
-              if (/заблокував вікно/.test((e && e.message) || "")) { appLog("backpack relay: " + e.message); return { ok: false, error: t(e.message) }; }
+              if (popupBlocked(e)) return popupBlocked(e);
               bpFailed(e);
               return { ok: false, error: t("Бекпак не відповів. Онови його прошивкою FMP — кнопка й кроки під «Підключити». Якщо вже прошито — впиши IP бекпака в «Адреса».") };
             }
@@ -3251,8 +3256,9 @@
               }
             }
           } catch (e) {
+            if (popupBlocked(e)) return popupBlocked(e);
             if (!BRIDGE_PAGE) bpFailed(e);
-            return { ok: false, error: "Немає зв'язку ні з мостом UDP, ні з бекпаком: " + ((e && e.message) || e) + " Бекпак із прошивкою FMP на тій самій WiFi знаходиться сам (або впиши його IP в «Адреса»); стоковий — лише через міст: python3 scripts/udp_ws_bridge.py (з репозиторію FMP) на цьому комп'ютері, тоді «Підключити» ще раз. Або під'єднайся кабелем." };
+            return { ok: false, error: t("Немає зв'язку ні з мостом UDP, ні з бекпаком: ") + t((e && e.message) || e) + t(" Бекпак із прошивкою FMP на тій самій WiFi знаходиться сам (або впиши його IP в «Адреса»); стоковий — лише через міст: python3 scripts/udp_ws_bridge.py (з репозиторію FMP) на цьому комп'ютері, тоді «Підключити» ще раз. Або під'єднайся кабелем.") };
           }
           }
         } else if (conn.startsWith("tcp:")) {

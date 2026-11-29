@@ -608,6 +608,10 @@ console.log("\n== VIO glide: 105 m -> mission height over several waypoints (Iva
   check("_send() after disconnect() does not throw", !threw);
   const man = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../android/app/src/main/AndroidManifest.xml"), "utf8");
   check("APK may read the network list (WiFi bind of the UDP socket)", man.includes("android.permission.ACCESS_NETWORK_STATE"));
+  // Every permission the APK asks for is explained on the privacy page (Play listing).
+  const priv = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../web-stable/fmp-privacy.html"), "utf8");
+  const undocumented = [...man.matchAll(/uses-permission[^>]*android\.permission\.([A-Z_]+)/g)].map((m) => m[1]).filter((p) => !priv.includes(p));
+  check("privacy page names every APK permission (missing: " + undocumented.join(", ") + ")", undocumented.length === 0);
 }
 
 console.log("\nRESULT: " + (failed ? `${failed} FAILURE(S)` : "ALL CHECKS PASSED"));

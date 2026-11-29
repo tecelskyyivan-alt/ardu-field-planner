@@ -780,6 +780,8 @@ Object.assign(window.FMP_TR, {
   "Вкажи порт/адресу (напр. COM7 або udp:127.0.0.1:14550).": "Enter a port or address (e.g. COM7 or udp:127.0.0.1:14550).",
   "Спочатку побудуй маршрут.": "Build the route first.",
   "image_b64 не декодується як base64.": "The photo could not be decoded (bad base64).",
+  "Немає зв'язку ні з мостом UDP, ні з бекпаком: ": "No link to the UDP bridge or to the backpack: ",
+  " Бекпак із прошивкою FMP на тій самій WiFi знаходиться сам (або впиши його IP в «Адреса»); стоковий — лише через міст: python3 scripts/udp_ws_bridge.py (з репозиторію FMP) на цьому комп'ютері, тоді «Підключити» ще раз. Або під'єднайся кабелем.": " A backpack with the FMP firmware on the same WiFi is found automatically (or type its IP into «Address»); a stock one works only through the bridge: run python3 scripts/udp_ws_bridge.py (from the FMP repository) on this computer, then press «Connect» again. Or connect by cable.",
   "Браузер заблокував вікно моста — дозволь спливні вікна для цього сайту.": "The browser blocked the connection window — allow pop-ups for this site and press Connect again.",
 });
 
@@ -789,4 +791,8 @@ window.FMP_TR_RE = [
     "The field is too large: $1 ha (limit $2 ha). The contour was probably drawn on a zoomed-out map — zoom in to the field and draw it again."],
   [/^Фото-імпорт недоступний на цьому пристрої \(потрібен сервер з OpenCV\/tesseract\): ([\s\S]*)$/,
     "Photo import is not available on this device (it needs a server with OpenCV/tesseract): $1"],
+  [/^Невідомий формат: ([\s\S]*)$/, "Unknown format: $1"],
+  [/^Невідома дія: ([\s\S]*)$/, "Unknown action: $1"],
+  [/^(Увімкнення|Вимкнення) моторів не підтверджено: ([\s\S]*)$/,
+    function (m, a, why) { return (a === "Увімкнення" ? "Arming" : "Disarming") + " not confirmed: " + why; }],
 ];
