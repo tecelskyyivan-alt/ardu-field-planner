@@ -9,7 +9,8 @@ a = Analysis(
     ['app_qt.py'],
     pathex=[],
     binaries=[],
-    datas=[('web', 'web'), ('icon.ico', '.')],
+    # serve.py serves HERE/web-stable in a frozen build (the old 'web' folder is gone).
+    datas=[('web-stable', 'web-stable'), ('icon.ico', '.')],
     hiddenimports=hiddenimports,
     hookspath=[],
     hooksconfig={},
