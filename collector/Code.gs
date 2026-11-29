@@ -6,8 +6,9 @@
  * Deploy steps: collector/README.md.
  */
 const FOLDER = "FMP logs";
-const MAX_CHARS = 1500000;   // a real log is ~600 KB
-const DAILY_CAP = 300;       // the URL ships inside a public APK: bound what spam can cost
+const MAX_CHARS = 700000;    // a real log is ~600 KB
+const DAILY_CAP = 100;       // the URL ships inside a public APK: bound what spam can cost
+                             // (100 × 0.7 MB = 70 MB/day worst case; was 450 MB/day)
 
 function doPost(e) {
   try {

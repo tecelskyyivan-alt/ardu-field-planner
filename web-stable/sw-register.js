@@ -17,8 +17,10 @@
     // (a controller already existed), never on the first-ever install.
     if (navigator.serviceWorker.controller) {
       let reloading = false;
-      navigator.serviceWorker.addEventListener("controllerchange", () => {
+      navigator.serviceWorker.addEventListener("controllerchange", function go() {
         if (reloading) return;
+        // Never under a live drone link: a reload drops the port and a mission upload in progress.
+        if (window.__fmpLinkOpen && window.__fmpLinkOpen()) { setTimeout(go, 5000); return; }
         reloading = true;
         window.location.reload();
       });

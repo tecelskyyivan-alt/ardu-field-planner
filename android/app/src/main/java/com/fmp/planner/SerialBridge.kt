@@ -75,8 +75,10 @@ class SerialBridge(
 
     @JavascriptInterface
     fun connect(deviceId: Int, baud: Int): String {
+        // A stale id (the list changed after a re-plug) falls back to the first device only
+        // when there is exactly one: with two attached it must not open the wrong one.
         val dev = usb.deviceList.values.firstOrNull { it.deviceId == deviceId }
-            ?: usb.deviceList.values.firstOrNull()
+            ?: usb.deviceList.values.singleOrNull()
             ?: return err("USB-пристрій не знайдено. Під'єднай політник кабелем (OTG) і онови список.")
         val b = if (baud <= 0) 115200 else baud
         if (usb.hasPermission(dev)) {

@@ -66,11 +66,11 @@ check("malformed JSON answered ok:false, nothing written", (() => { const n = fi
 check("empty log refused", post({ device: "a", log: "" }).ok === false);
 check("oversized body refused", post({ device: "a", log: "x".repeat(1500001) }).ok === false);
 
-// daily cap: 300 in total today, then refused
+// daily cap: 100 in total today, then refused
 let accepted = files.length;
-while (accepted < 300 && post({ device: "spam", log: "x" }).ok) accepted++;
-check("cap lets 300 through in a day", accepted === 300);
-check("301st report of the day refused", post({ device: "spam", log: "x" }).ok === false && files.length === 300);
+while (accepted < 100 && post({ device: "spam", log: "x" }).ok) accepted++;
+check("cap lets 100 through in a day", accepted === 100);
+check("101st report of the day refused", post({ device: "spam", log: "x" }).ok === false && files.length === 100);
 props.set("day", "2000-01-01");   // a new day resets the counter
 check("next day accepted again", post({ device: "spam", log: "x" }).ok === true);
 

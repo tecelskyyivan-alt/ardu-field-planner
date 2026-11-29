@@ -34,6 +34,14 @@ jobs:
           python tests/test_upload_turn_radius.py
           python tests/test_sweep_regressions.py
           python tests/test_i18n_coverage.py
+          python tests/test_audit_2026_11.py
+          python tests/test_plane_turns.py
+      # These existed but never ran in CI (audit 29.11); test_split_budget holds the
+      # backend == web-stable/engine drift check.
+      - name: Run pytest suites
+        run: |
+          pip install pytest
+          pytest -q tests/test_route_invariants.py tests/test_route_equiv.py tests/test_split_budget.py tests/test_exclusion_margin.py tests/test_offline_claims.py tests/test_mavlink.py
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
@@ -52,3 +60,16 @@ jobs:
           node tests/test_relay.mjs
           node tests/test_collector.mjs
           node tests/test_i18n.mjs
+
+  # Kotlin compiles and its unit tests run (never checked in CI before the audit of 29.11).
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Kotlin unit tests
+        working-directory: android
+        run: ./gradlew :app:testDebugUnitTest --no-daemon -q

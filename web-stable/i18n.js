@@ -786,6 +786,9 @@ Object.assign(window.FMP_TR, {
   " (повний лог — у розробника, приватно)": " (the full log is with the developer, privately)",
   "повний лог не надіслано (немає інтернету)": "the full log was not sent (no internet)",
   "\n--- помилки (останні ": "\n--- errors (last ",
+  "Вкажи висоту польоту — щонайменше 1 м.": "Enter the flight altitude — at least 1 m.",
+  "Увага: {0} м маршруту йде через виріз або за межею поля — перевір на карті.": "Warning: {0} m of the route runs through a cut-out or outside the field — check it on the map.",
+  "Контур перетинає сам себе — перемалюй поле, обходячи його по колу.": "The contour crosses itself — redraw the field, going around it in one direction.",
   // ---- planning-engine errors (engine/api.py) — shown through setMsg(), #88 ----
   "Потрібно щонайменше 3 точки полігону.": "The field contour needs at least 3 points.",
   "Забагато ліній поділу — зменши кількість секторів.": "Too many split lines — use fewer sectors.",

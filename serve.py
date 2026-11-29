@@ -49,7 +49,7 @@ CONTENT_TYPES = {
 # The browser planning engine (Pyodide) loads these backend modules into its
 # in-memory FS and runs them verbatim — same code as the desktop, no rewrite.
 ENGINE_MODULES = frozenset({"__init__.py", "geo.py", "coverage.py", "mission.py",
-                            "api.py", "flight_calib.py"})
+                            "api.py", "flight_calib.py", "plane_turns.py"})
 
 # Offline map tiles for the DESKTOP. The Qt app has NO service worker (it's served
 # locally), so it can't use the browser's tile cache the PWA relies on. Instead
