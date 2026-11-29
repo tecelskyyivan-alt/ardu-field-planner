@@ -599,5 +599,16 @@ console.log("\n== VIO glide: 105 m -> mission height over several waypoints (Iva
     alts({ vio: true, climb: false }).every((a) => a === 40) && alts({}).every((a) => a === 40));
 }
 
+// ---- a late send after disconnect() is dropped, not thrown (user log 20.11) ----------
+{
+  const link = new MAV_LINK.MavLink();
+  link.disconnect();
+  let threw = false;
+  try { link._send("HEARTBEAT", { type: 6, autopilot: 8, base_mode: 0, custom_mode: 0, system_status: 4, mavlink_version: 3 }); } catch (e) { threw = true; }
+  check("_send() after disconnect() does not throw", !threw);
+  const man = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../android/app/src/main/AndroidManifest.xml"), "utf8");
+  check("APK may read the network list (WiFi bind of the UDP socket)", man.includes("android.permission.ACCESS_NETWORK_STATE"));
+}
+
 console.log("\nRESULT: " + (failed ? `${failed} FAILURE(S)` : "ALL CHECKS PASSED"));
 process.exit(failed ? 1 : 0);
