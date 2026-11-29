@@ -18,7 +18,7 @@
      || /FMPiOS/.test(navigator.userAgent || ""));
   // Visible build tag so you can confirm an update actually landed (the APK does
   // NOT auto-update — you must reinstall it; the PWA updates on reopen).
-  const APP_VERSION = "2.5.120";
+  const APP_VERSION = "2.5.121";
   // The deployed app on the VPS — used by the APK (different origin, native fetch)
   // to check for / download updates. The PWA/desktop use same-origin paths.
   const VPS_BASE = "";  // self-host: optional external server for logs/updates; empty = same-origin only
@@ -5593,6 +5593,52 @@
   // going to the store, not to our own server — say so instead of running the web
   // service-worker path, which would just reload the same bundled app.
   const IS_STORE_BUILD = IS_ANDROID && !window.AndroidUpdate;
+  // The newest released version, "" when it cannot be read (offline, server down).
+  async function latestVersion() {
+    if (IS_ANDROID && window.AndroidUpdate && window.AndroidUpdate.check) {
+      return new Promise((resolve) => {
+        let done = false;
+        const to = setTimeout(() => { if (!done) { done = true; resolve(""); } }, 11000);
+        window.__updateCheckResult = (v) => { if (!done) { done = true; clearTimeout(to); resolve(v || ""); } };
+        try { window.AndroidUpdate.check(); } catch (e) { if (!done) { done = true; clearTimeout(to); resolve(""); } }
+      });
+    }
+    try {
+      const r = await fetch(API_BASE + "/version.json?t=" + Date.now(), { cache: "no-store", credentials: "include" });
+      return (await r.json()).version || "";
+    } catch (e) { return ""; }
+  }
+  // The APK from GitHub Releases never learned about a new version unless the user happened to
+  // tap the version label (a tablet sat on 2.5.113 through four releases). Once a day, when
+  // online, it asks for the latest release and marks the version label; the tap that updates
+  // is still the user's. The browser version updates itself.
+  // NOT gated on the drone link: the app re-opens its last connection at start, so "linked"
+  // is the normal state 8 s in (seen on the emulator: the check never ran). On a backpack
+  // access point without internet the request just fails quietly and is retried next hour.
+  const UPD_DAY_MS = 24 * 3600 * 1000;
+  function markUpdate(v, announce) {
+    for (const id of ["plan-ver", "app-ver"]) {
+      const el = $(id); if (!el) continue;
+      el.textContent = "v" + APP_VERSION + " → v" + v + " · " + t("оновити");
+      el.classList.add("upd");
+    }
+    if (announce) setMsg(tf(t("Доступна нова версія v{0}. Натисни на номер версії вгорі панелі, щоб оновити."), v), "ok");
+  }
+  async function autoUpdateCheck() {
+    if (!IS_ANDROID || IS_STORE_BUILD) return;
+    let last = 0, known = "";
+    try { last = +localStorage.getItem("fmp_upd_checked") || 0; known = localStorage.getItem("fmp_upd_latest") || ""; } catch (e) {}
+    if (known && _isNewer(known, APP_VERSION)) markUpdate(known, false);   // remembered: no network needed
+    if (Date.now() - last < UPD_DAY_MS || !navigator.onLine) return;
+    const latest = await latestVersion();
+    if (!latest) return;
+    appLog("update check (auto): server=" + latest + " app=" + APP_VERSION);
+    try { localStorage.setItem("fmp_upd_checked", String(Date.now())); localStorage.setItem("fmp_upd_latest", latest); } catch (e) {}
+    // armed: mark the label, but no pop-up over the map in flight
+    if (_isNewer(latest, APP_VERSION)) markUpdate(latest, !(lastStatus && lastStatus.armed));
+  }
+  setTimeout(autoUpdateCheck, 8000);
+  setInterval(autoUpdateCheck, 3600 * 1000);   // started offline, online later: the day gate keeps it to one request
   async function checkUpdate() {
     if (IS_STORE_BUILD) {
       setMsg(t("Оновлення для цієї збірки приходять через Google Play — відкрий Play і онови застосунок там."), null);
@@ -5600,20 +5646,7 @@
     }
     setMsg(t("Перевіряю оновлення на сервері…"), null);
     // 1) Get the server's latest version.
-    let latest = "";
-    if (IS_ANDROID && window.AndroidUpdate && window.AndroidUpdate.check) {
-      latest = await new Promise((resolve) => {
-        let done = false;
-        const to = setTimeout(() => { if (!done) { done = true; resolve(""); } }, 11000);
-        window.__updateCheckResult = (v) => { if (!done) { done = true; clearTimeout(to); resolve(v || ""); } };
-        try { window.AndroidUpdate.check(); } catch (e) { if (!done) { done = true; clearTimeout(to); resolve(""); } }
-      });
-    } else {
-      try {
-        const r = await fetch(API_BASE + "/version.json?t=" + Date.now(), { cache: "no-store", credentials: "include" });
-        latest = (await r.json()).version || "";
-      } catch (e) { latest = ""; }
-    }
+    const latest = await latestVersion();
     if (!latest) { setMsg(t("Не вдалося перевірити оновлення (немає інтернету / сервер недоступний)."), "error"); return; }
     appLog("update check: server=" + latest + " app=" + APP_VERSION);
     // 2) Up to date?

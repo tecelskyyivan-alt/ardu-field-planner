@@ -17,8 +17,8 @@ within a reasonable time and will credit reporters unless they prefer otherwise.
 ## Secrets & self-hosted server
 A public build talks to two places by itself: the diagnostic log goes to the project's
 log collector (a Google Apps Script web app; see `collector/` and the privacy page for
-what it holds), and the Android app checks GitHub Releases for an update when you press
-the button. No other server is contacted: the self-hosted server URL is empty by default.
+what it holds), and the Android app asks GitHub Releases for the latest version number once a day
+(and when you tap the version label); an update is downloaded only after that tap. No other server is contacted: the self-hosted server URL is empty by default.
 If you set one for your own deployment:
 - Put the server URL and any basic-auth credentials in a **gitignored** config /
   build property — **never commit them**.
