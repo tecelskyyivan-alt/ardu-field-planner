@@ -340,7 +340,8 @@
     _send(name, fields) {
       const bytes = MAVLINK.encode(name, fields, { sys: GCS_SYS, comp: GCS_COMP, seq: this._seq & 0xff });
       this._seq = (this._seq + 1) & 0xff;
-      this._t.write(bytes);
+      // A probe still running after disconnect() (auto-BLE setup, user log 20.11) must not throw.
+      if (this._t) this._t.write(bytes);
     }
 
     _recv(types, timeoutMs) {

@@ -18,7 +18,7 @@
      || /FMPiOS/.test(navigator.userAgent || ""));
   // Visible build tag so you can confirm an update actually landed (the APK does
   // NOT auto-update — you must reinstall it; the PWA updates on reopen).
-  const APP_VERSION = "2.5.116";
+  const APP_VERSION = "2.5.117";
   // The deployed app on the VPS — used by the APK (different origin, native fetch)
   // to check for / download updates. The PWA/desktop use same-origin paths.
   const VPS_BASE = "";  // self-host: optional external server for logs/updates; empty = same-origin only
@@ -49,7 +49,10 @@
   function t(s) {
     if (LANG !== "en" || s == null) return s;
     const k = String(s);
-    return Object.prototype.hasOwnProperty.call(TR, k) ? TR[k] : s;
+    if (Object.prototype.hasOwnProperty.call(TR, k)) return TR[k];
+    // Messages with numbers inside (planning-engine errors, #88): [RegExp, EN with $1…] pairs.
+    for (const [re, en] of (window.FMP_TR_RE || [])) if (re.test(k)) return k.replace(re, en);
+    return s;
   }
   // Walk the static DOM and swap UA↔EN by matching text/att/value against TR. The UA
   // original is cached on the node the first time so switching back restores exactly.
@@ -1252,7 +1255,10 @@
     const bbox = b.getSouth() + "," + b.getWest() + "," + b.getNorth() + "," + b.getEast();
     const q = "[out:json][timeout:25];(way[\"power\"~\"^(line|minor_line)$\"](" + bbox + ");node[\"power\"~\"^(tower|pole)$\"](" + bbox + "););out geom;";
     setMsg(t("Шукаю ЛЕП в OSM…"), null);
-    const mirrors = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"];
+    // #88 (27.11): overpass-api.de answered 502 "at capacity" on all three tries and kumi never
+    // answered (25 s) — the search failed twice in a row. The French mirror is global and fast.
+    const mirrors = ["https://overpass-api.de/api/interpreter", "https://overpass.openstreetmap.fr/api/interpreter",
+      "https://overpass.kumi.systems/api/interpreter"];
     let data = null;
     // overpass-api.de answers 429/502/504 under load (seen 29.10: 502 now, 200 a minute later),
     // and the second mirror often doesn't answer at all — retry the busy one twice before giving up.
@@ -3203,6 +3209,12 @@
             try { localStorage.setItem("fmp_backpack_host", tr.url.split("/")[2]); } catch (e) {}
             appLog("backpack relay: " + tr.url);
           };
+          // #88: a blocked pop-up is not a silent backpack — say what to allow, not "flash it".
+          const popupBlocked = (e) => {
+            if (!e || e.code !== "popup-blocked") return null;
+            appLog("backpack relay: " + e.message);
+            return { ok: false, error: t(e.message) };
+          };
           const bpFailed = (e) => {
             // Can't tell a stock backpack from no backpack here (the relay is cross-origin):
             // either way the fix is the FMP backpack firmware — show how, with the download.
@@ -3215,6 +3227,7 @@
               bpRemember(transport);
             }
             catch (e) {
+              if (popupBlocked(e)) return popupBlocked(e);
               bpFailed(e);
               return { ok: false, error: t("Бекпак не відповів. Онови його прошивкою FMP — кнопка й кроки під «Підключити». Якщо вже прошито — впиши IP бекпака в «Адреса».") };
             }
@@ -3243,8 +3256,9 @@
               }
             }
           } catch (e) {
+            if (popupBlocked(e)) return popupBlocked(e);
             if (!BRIDGE_PAGE) bpFailed(e);
-            return { ok: false, error: "Немає зв'язку ні з мостом UDP, ні з бекпаком: " + ((e && e.message) || e) + " Бекпак із прошивкою FMP на тій самій WiFi знаходиться сам (або впиши його IP в «Адреса»); стоковий — лише через міст: python3 scripts/udp_ws_bridge.py (з репозиторію FMP) на цьому комп'ютері, тоді «Підключити» ще раз. Або під'єднайся кабелем." };
+            return { ok: false, error: t("Немає зв'язку ні з мостом UDP, ні з бекпаком: ") + t((e && e.message) || e) + t(" Бекпак із прошивкою FMP на тій самій WiFi знаходиться сам (або впиши його IP в «Адреса»); стоковий — лише через міст: python3 scripts/udp_ws_bridge.py (з репозиторію FMP) на цьому комп'ютері, тоді «Підключити» ще раз. Або під'єднайся кабелем.") };
           }
           }
         } else if (conn.startsWith("tcp:")) {
@@ -3299,7 +3313,7 @@
       // так працює продовження після заміни батареї (заливаємо ЗАЛИШОК як
       // повноцінну місію — з власним вертикальним зльотом на задану висоту).
       const route = (p && p.route && p.route.length) ? p.route : lastRoute;
-      if (!route || !route.length) return { ok: false, error: "Спочатку побудуй маршрут." };
+      if (!route || !route.length) return { ok: false, error: t("Спочатку побудуй маршрут.") };
       const alt = parseFloat($("alt").value);
       const speed = Math.max(parseFloat($("speed").value) || 0, 0);
       const rtl = $("rtl").checked;

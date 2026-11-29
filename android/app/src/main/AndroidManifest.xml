@@ -10,6 +10,10 @@
          never worked while the USB cable did. -->
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <!-- UdpBridge binds its socket to the WiFi network (uplink must not leave through mobile
+         data) and LogBridge waits for a network to resend logs: both read the network list.
+         Without this the bind threw SecurityException and never worked (user log 20.11). -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- In-app self-update: install the APK the app downloads from the server. STRIPPED
          in the Google Play build (src/play/AndroidManifest.xml) — Play forbids it. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />

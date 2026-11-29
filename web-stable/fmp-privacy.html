@@ -15,7 +15,7 @@
 <body>
   <p><a href="index.html">&larr; Назад до застосунку</a></p>
   <h1>Field Mission Planner — Політика конфіденційності</h1>
-  <p>Останнє оновлення: 2026-10-25. Застосунок <b>Field Mission Planner</b> (com.fmp.planner) —
+  <p>Останнє оновлення: 2026-11-29. Застосунок <b>Field Mission Planner</b> (com.fmp.planner) —
      офлайн-планувальник місій обприскування для дронів на ArduPilot (ArduCopter / ArduPlane).
      Розробник: Іван Тецельський, Україна. Контакт: <a href="mailto:tecelskyyivan@gmail.com">tecelskyyivan@gmail.com</a>.</p>
 
@@ -80,10 +80,15 @@
     <li><code>ACCESS_FINE_LOCATION</code>, <code>ACCESS_COARSE_LOCATION</code> — «Моє місце» на карті й
         захист GPS. Фонового доступу до місцезнаходження застосунок не запитує.</li>
     <li><code>BLUETOOTH_SCAN</code>, <code>BLUETOOTH_CONNECT</code> — пошук і підключення до польотного
-        контролера по Bluetooth. Для сканування вказано <code>neverForLocation</code>.</li>
+        контролера по Bluetooth. Для сканування вказано <code>neverForLocation</code>.
+        На Android 11 і старіших те саме роблять <code>BLUETOOTH</code> і <code>BLUETOOTH_ADMIN</code>.</li>
     <li>USB (host) — кабельний зв'язок із польотним контролером.</li>
+    <li><code>REQUEST_INSTALL_PACKAGES</code> — лише у збірці з GitHub Releases: встановити оновлення,
+        яке застосунок завантажив сам. У збірці для Google Play цього дозволу немає.</li>
     <li><code>ACCESS_WIFI_STATE</code>, <code>CHANGE_WIFI_MULTICAST_STATE</code> — телеметрія по WiFi
         (ELRS-бекпак надсилає broadcast-пакети).</li>
+    <li><code>ACCESS_NETWORK_STATE</code> — знайти WiFi-мережу серед підключених, щоб команди дрону
+        йшли через неї, а не через мобільні дані; і дочекатись мережі, щоб надіслати відкладений лог.</li>
     <li><code>FOREGROUND_SERVICE</code>, <code>FOREGROUND_SERVICE_CONNECTED_DEVICE</code>,
         <code>POST_NOTIFICATIONS</code> — закріплене сповіщення з живою телеметрією, поки виконується
         місія: зв'язок із дроном не має обриватися, коли екран згас.</li>
