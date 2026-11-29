@@ -202,7 +202,16 @@ _bow = api.build_route({"boundary": [
     {"lat": 49.500, "lng": 24.000}, {"lat": 49.500, "lng": 24.004},
     {"lat": 49.497, "lng": 24.000}, {"lat": 49.497, "lng": 24.004}],
     "spacing": 15, "alt": 50, "speed": 12})
-check("self-intersecting polygon is repaired, not a crash", _bow["ok"] and _bow["count"] > 0)
+# A full bow-tie loses half the field when "repaired": refused with a message (audit 29.11).
+check("bow-tie polygon -> refused with a clear message, not a crash",
+      not _bow["ok"] and "перетинає сам себе" in _bow["error"])
+# A vertex dragged slightly across an edge (a sliver, <2 % of the area) is still repaired.
+_sliver = api.build_route({"boundary": [
+    {"lat": 49.500, "lng": 24.000}, {"lat": 49.500, "lng": 24.004},
+    {"lat": 49.497, "lng": 24.004}, {"lat": 49.4972, "lng": 24.0020},
+    {"lat": 49.49695, "lng": 24.0022}, {"lat": 49.497, "lng": 24.000}],
+    "spacing": 15, "alt": 50, "speed": 12})
+check("small self-crossing (a sliver) is repaired, route built", _sliver["ok"] and _sliver["count"] > 0)
 _col = api.build_route({"boundary": [
     {"lat": 49.5, "lng": 24.0}, {"lat": 49.5, "lng": 24.001}, {"lat": 49.5, "lng": 24.002}],
     "spacing": 15})

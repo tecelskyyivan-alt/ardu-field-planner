@@ -9,8 +9,10 @@ on:
   pull_request:
     paths: [ "FieldMissionPlanner.spec", ".github/workflows/desktop.yml", "app_qt.py", "serve.py", "requirements.txt" ]
 
+# The build installs third-party packages: it gets a read-only token. Only the upload
+# job below, which runs no project or package code, may write to the release.
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -23,6 +25,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -47,9 +51,18 @@ jobs:
         with:
           name: FieldMissionPlanner-${{ matrix.name }}
           path: FieldMissionPlanner-${{ matrix.name }}.zip
+
+  attach:
+    if: github.event_name == 'release'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
       - name: Attach to the release
-        if: github.event_name == 'release'
-        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${{ github.event.release.tag_name }}" "FieldMissionPlanner-${{ matrix.name }}.zip" --clobber
+        run: gh release upload "${{ github.event.release.tag_name }}" FieldMissionPlanner-*.zip --clobber --repo "${{ github.repository }}"

@@ -21,5 +21,5 @@ Changing `Code.gs` later: **Deploy → Manage deployments → Edit → New versi
 
 ## Limits
 
-- At most 300 reports a day (the URL is inside a public APK, so spam is bounded); bodies over 1.5 M characters are refused.
+- At most 100 reports a day (the URL is inside a public APK, so spam is bounded); bodies over 700 k characters are refused.
 - The raw device id is never stored, only a salted SHA-256 prefix.

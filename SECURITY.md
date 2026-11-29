@@ -13,9 +13,11 @@ Please report security issues **privately** via GitHub → *Security* →
 within a reasonable time and will credit reporters unless they prefer otherwise.
 
 ## Secrets & self-hosted server
-The optional diagnostic-log upload and APK self-update features are **disabled by
-default** (empty server URL) so a public build never sends data anywhere. If you enable
-them for your own deployment:
+A public build talks to two places by itself: the diagnostic log goes to the project's
+log collector (a Google Apps Script web app; see `collector/` and the privacy page for
+what it holds), and the Android app checks GitHub Releases for an update when you press
+the button. No other server is contacted: the self-hosted server URL is empty by default.
+If you set one for your own deployment:
 - Put the server URL and any basic-auth credentials in a **gitignored** config /
   build property — **never commit them**.
 - Release signing reads the keystore + passwords from a gitignored `keystore.properties`;

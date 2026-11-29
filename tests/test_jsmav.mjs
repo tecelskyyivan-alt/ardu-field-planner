@@ -599,6 +599,57 @@ console.log("\n== VIO glide: 105 m -> mission height over several waypoints (Iva
     alts({ vio: true, climb: false }).every((a) => a === 40) && alts({}).every((a) => a === 40));
 }
 
+// ---- audit 29.11: plane mode numbers, PARAM_SET confirmation, a bridge heartbeat is not the FC ----
+{
+  // A bare vehicle: answers COMMAND_LONG with an ACK, PARAM_REQUEST_READ with `paramValue`.
+  const bare = (hbType, paramValue) => {
+    const veh = MAVLINK.createParser();
+    const t = { ondata: null, close() {}, modeSent: null, apHb: true };
+    const send = (name, fields, sys) => { if (t.ondata) t.ondata(MAVLINK.encode(name, fields, { sys: sys || 1, comp: 1, seq: 0 })); };
+    t.write = (bytes) => {
+      for (const m of veh.push(bytes)) {
+        if (m.name === "COMMAND_LONG") {
+          if (m.fields.command === 176) t.modeSent = m.fields.param2;
+          send("COMMAND_ACK", { command: m.fields.command, result: 0 });
+        } else if (m.name === "PARAM_REQUEST_READ") {
+          send("PARAM_VALUE", { param_id: m.fields.param_id, param_value: paramValue, param_type: 9, param_count: 1, param_index: 0 });
+        }
+      }
+    };
+    const hb = setInterval(() => {
+      if (t.apHb) send("HEARTBEAT", { type: hbType, autopilot: 3, base_mode: 0, custom_mode: 0, system_status: 3, mavlink_version: 3 });
+      send("HEARTBEAT", { type: 6, autopilot: 8, base_mode: 0, custom_mode: 0, system_status: 4, mavlink_version: 3 }, 255);   // the bridge
+    }, 200);
+    t._stopHb = () => clearInterval(hb);
+    return t;
+  };
+  for (const [label, hbType, want] of [["plane", 1, 11], ["copter", 2, 6]]) {
+    const t = bare(hbType, 0), link = new MAV_LINK.MavLink();
+    await link.connect(t);
+    await new Promise((r) => setTimeout(r, 300));
+    await link.setMode("RTL");
+    check(`[audit] RTL on a ${label} sends mode ${want} (sent ${t.modeSent})`, t.modeSent === want);
+    link.disconnect(); t._stopHb();
+  }
+  {
+    const t = bare(2, 2), link = new MAV_LINK.MavLink();   // the FC still holds 2
+    await link.connect(t);
+    const r = await link.setParam("WP_YAW_BEHAVIOR", 1);
+    check("[audit] setParam: an unchanged value (asked 1, FC says 2) is NOT confirmed", r.ok === false);
+    link.disconnect(); t._stopHb();
+  }
+  {
+    const t = bare(2, 0), link = new MAV_LINK.MavLink();
+    await link.connect(t);
+    await new Promise((r) => setTimeout(r, 400));
+    t.apHb = false;                                        // the FC goes silent, the bridge keeps talking
+    await new Promise((r) => setTimeout(r, 6500));
+    const st = link.status();
+    check("[audit] FC silent 6.5 s behind a live bridge -> not connected (age " + st.heartbeat_age + " s)", st.connected === false && st.heartbeat_age > 5);
+    link.disconnect(); t._stopHb();
+  }
+}
+
 // ---- a late send after disconnect() is dropped, not thrown (user log 20.11) ----------
 {
   const link = new MAV_LINK.MavLink();

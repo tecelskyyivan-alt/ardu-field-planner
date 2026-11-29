@@ -86,6 +86,13 @@ class TelemetryService : Service() {
         super.onDestroy()
     }
 
+    // Swiped away from recents: the activity (and with it the drone link) is gone, so a
+    // notification saying "no link" must not stay behind.
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        stopSelf()
+        super.onTaskRemoved(rootIntent)
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     /** Renders the current snapshot, updates the last-posted cache (so a subsequent tick can tell

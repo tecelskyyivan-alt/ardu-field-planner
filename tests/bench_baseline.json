@@ -28,17 +28,17 @@
       "times_s": [
         0.596
       ],
-      "length_m": 28214.1,
-      "count": 165,
+      "length_m": 28082.9,
+      "count": 167,
       "angle_used": 62.0,
       "area_ha": 51.647,
       "sprayed_ha": 50.48,
-      "coverage_pct": 98.4,
-      "overlap_pct": 14.1,
+      "coverage_pct": 99.0,
+      "overlap_pct": 13.2,
       "duration_s": 2866,
       "flights": 4,
-      "n_passes": 53,
-      "same_dir_pairs": 6
+      "n_passes": 62,
+      "same_dir_pairs": 2
     },
     "c_small_simple": {
       "name": "c_small_simple",

@@ -923,8 +923,29 @@ class MavLink:
                     float(it["alt"]), 0)   # mission_type=0
                 sent.add(seq)   # a re-request just resends; set tolerates it
                 last_progress = time.time()   # a request serviced → the link is alive
-            # All items sent — wait for the final ACK.
-            ack = self._recv_mission(conn, ("MISSION_ACK",), 8.0)
+            # All items sent — wait for the final ACK. The vehicle may still re-request an
+            # item that was lost on the way (often the last one, the RTL): answer it, or the
+            # upload ends as "sent, no ACK" with that item missing.
+            ack = None
+            deadline = time.time() + 8.0
+            while time.time() < deadline:
+                m = self._recv_mission(
+                    conn, ("MISSION_REQUEST", "MISSION_REQUEST_INT", "MISSION_ACK"),
+                    max(0.1, deadline - time.time()))
+                if m is None:
+                    break
+                if m.get_type() == "MISSION_ACK":
+                    ack = m
+                    break
+                if 0 <= m.seq < n:
+                    it = items[m.seq]
+                    mav.mission_item_int_send(
+                        ts, tc, it["seq"], it["frame"], it["command"],
+                        it["current"], it["autocontinue"],
+                        it["p1"], it["p2"], it["p3"], it["p4"],
+                        int(round(it["lat"] * 1e7)), int(round(it["lon"] * 1e7)),
+                        float(it["alt"]), 0)
+                    deadline = time.time() + 8.0
             if ack is not None and ack.type == 0:
                 with self._lock:
                     self._tlm["wp_total"] = n

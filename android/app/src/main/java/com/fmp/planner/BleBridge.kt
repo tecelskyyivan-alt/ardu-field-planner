@@ -108,7 +108,8 @@ class BleBridge(private val act: MainActivity, private val web: WebView) {
                 close()                                    // drop any previous link first
                 val dev = a.getRemoteDevice(addr)
                 opened = false
-                gatt = dev.connectGatt(act, false, gattCb, BluetoothProfile.GATT)   // TRANSPORT_LE via GATT
+                // 4th argument is the TRANSPORT: BluetoothProfile.GATT (7) stood here and is not one.
+                gatt = dev.connectGatt(act, false, gattCb, android.bluetooth.BluetoothDevice.TRANSPORT_LE)
             } catch (e: SecurityException) { event("open", false, "Немає дозволу Bluetooth.") }
             catch (e: Exception) { event("open", false, e.message ?: "Не вдалося підключитись по BLE.") }
         }

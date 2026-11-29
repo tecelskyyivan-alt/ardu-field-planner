@@ -85,7 +85,7 @@ without internet; the satellite map, terrain zones and automatic power-line sear
 | terrain zones (`api.open-meteo.com`) | no terrain zones; the route still builds |
 | **automatic power-line search** (OpenStreetMap: `overpass-api.de`, `overpass.openstreetmap.fr`, `overpass.kumi.systems`) | **no lines found — draw them by hand** |
 | bug report: «Create issue» and the backpack-firmware download (`github.com`) | button only; nothing in the field depends on it |
-| sending the app log to the developer (`script.google.com`) | button only; the Android app queues the log and sends it later |
+| sending the app log to the developer (`script.google.com`) | browser: button only. Android / iOS app: also sent automatically after an error and when the app goes to the background; queued and sent later when offline |
 
 ## Platforms
 

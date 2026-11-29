@@ -19,6 +19,7 @@ from .coverage import (
     split_route_by_time, split_route_by_area, covered_area_ha, estimate_mission_time,
     coverage_metrics, split_field_by_line, overlap_optimal_angle, mission_overlap,
     return_corridor_route, coverage_overlap_geo, safe_transit,
+    contour_lost_share, route_off_field_m, point_inside,
 )
 from .geo import centroid, path_length, haversine, latlon_to_local
 from .plane_turns import add_plane_turns, plane_turn_params
@@ -107,9 +108,17 @@ class Api:
             if field_ha > MAX_FIELD_HA:
                 return {"ok": False, "error": "Поле завелике: %.0f га (межа %.0f га). Схоже, контур намальовано на віддаленій карті — наблизь карту до поля й намалюй контур ще раз." % (field_ha, MAX_FIELD_HA)}
 
+            # Four corners tapped in the wrong order make a bow-tie: half the field would be
+            # dropped silently (the route covers one lobe and reports ~100 %).
+            lost = contour_lost_share(boundary)
+            if lost > 0.02:
+                return {"ok": False, "error": "Контур перетинає сам себе — перемалюй поле, обходячи його по колу."}
+
             spacing = float(params.get("spacing", 20))
             angle = float(params.get("angle", 0))
             alt = float(params.get("alt", 50))
+            if not (alt >= 1.0) or alt == float("inf"):   # also catches NaN
+                return {"ok": False, "error": "Вкажи висоту польоту — щонайменше 1 м."}
             # No separate takeoff height: the copter takes off where it ARMS and
             # climbs straight to the mission altitude. Keep a tiny floor so
             # NAV_TAKEOFF (which never completes at 0 m) is always valid.
@@ -222,7 +231,7 @@ class Api:
                     wps, plane_skipped = add_plane_turns(wps, spacing, within=cover, avoid=exclusions)
                 flights = None
 
-            home = (*centroid(boundary), 0.0)
+            home = (*point_inside(boundary), 0.0)   # the vertex average of a U-shaped field lies outside it
             length = path_length(wps)
             area = polygon_area_ha(boundary)        # real field area (spray reaches the edge)
             sprayed = covered_area_ha(boundary, exclusions) if exclusions else area
@@ -295,6 +304,9 @@ class Api:
 
             return {
                 "ok": True,
+                # Metres of route inside a cut-out or outside the field. A cut-out that splits
+                # the field in two can only be crossed — the pilot has to know it is flown over.
+                "off_field_m": route_off_field_m(wps, boundary, exclusions),
                 "waypoints": [{"lat": a, "lng": b} for a, b in wps],
                 "contour": [{"lat": a, "lng": b} for a, b in boundary],
                 "cover": [{"lat": a, "lng": b} for a, b in cover],
@@ -704,7 +716,7 @@ class Api:
                 return {"ok": True, "files": [{"name": "field_fence.plan",
                         "content": to_geofence_plan(s["contour"], home, s.get("exclusions"))}]}
             if fmt == "fence_mp":
-                return {"ok": True, "files": [{"name": "field.fence", "content": to_fence_mp(s["contour"])}]}
+                return {"ok": True, "files": [{"name": "field.fence", "content": to_fence_mp(s["contour"], point_inside(s["contour"]))}]}
             if fmt == "contour_geojson":
                 return {"ok": True, "files": [{"name": "field_contour.geojson",
                         "content": to_contour_geojson(s["contour"])}]}

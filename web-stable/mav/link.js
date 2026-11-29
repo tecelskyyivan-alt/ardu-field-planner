@@ -61,6 +61,7 @@
   // both a real ArduPlane and an INAV wing. 23 = INAV's "unmapped" sentinel.
   const APM_PLANE = { 0:"MANUAL",1:"CIRCLE",2:"STABILIZE",3:"TRAINING",4:"ACRO",5:"FBWA",
     6:"FBWB",7:"CRUISE",8:"AUTOTUNE",10:"AUTO",11:"RTL",12:"LOITER",13:"TAKEOFF",15:"GUIDED" };
+  const PLANE_MODES = Object.fromEntries(Object.entries(APM_PLANE).map(([k, v]) => [v, +k]));
   function modeName(cm, vtype) {
     const name = (vtype === 1 ? APM_PLANE[cm] : ACM_REV[cm]);   // 1 = MAV_TYPE_FIXED_WING
     return name || ("MODE " + cm);
@@ -415,9 +416,10 @@
           this._lastBootMs = null; this._streamsOk = false; this._streamReqCount = 0; this._lastStreamReq = 0;
           this._lastPosTs = 0; this._lastHomeReq = 0; this._lastOriginReq = 0;
         }
-        this._lastHb = Date.now();
         this._hbAny = true;
-        tl.connected = true; tl.heartbeat_age = 0;
+        // Until an autopilot is seen, any heartbeat shows the link is up (backpack first, FC later).
+        // After that only the autopilot's own counts: a live bridge must not hide a silent FC.
+        if (isAp || !this._apSeen) { this._lastHb = Date.now(); tl.connected = true; tl.heartbeat_age = 0; }
         // Only the AUTOPILOT's heartbeat defines the TARGET for commands/mission. An
         // ELRS backpack / MAVLink bridge emits its OWN heartbeat (autopilot=INVALID(8)
         // or type=GCS(6)); we must NOT adopt it as the command target — that's why the
@@ -877,7 +879,7 @@
             const dm = Math.hypot((ex - a.x) * 1.113e-2, (ey - a.y) * 1.113e-2 * Math.cos(e.lat * Math.PI / 180));
             mismatches.push(`#${e.seq}: координати розійшлись (~${dm.toFixed(1)} м)`);
           }
-          else if (Math.abs(Number(e.alt) - Number(a.z)) > 1.0) mismatches.push(`#${e.seq}: висота ${e.alt}≠${Math.round(a.z * 10) / 10}`);
+          else if (!(Math.abs(Number(e.alt) - Number(a.z)) <= 1.0)) mismatches.push(`#${e.seq}: висота ${e.alt}≠${Math.round(a.z * 10) / 10}`);
         }
       }
       const verified = actual.length === expected.length && mismatches.length === 0;
@@ -960,7 +962,8 @@
 
     arm(want, force) { return this.command(CMD_ARM_DISARM, [want ? 1 : 0, force ? 21196 : 0]); }
     setMode(name) {
-      const num = ACM_MODES[(name || "").toUpperCase()];
+      // A fixed-wing has its own numbers: copter RTL (6) is FBWB on a plane, AUTO (3) is TRAINING.
+      const num = (this._tlm.vehicle_type === 1 ? PLANE_MODES : ACM_MODES)[(name || "").toUpperCase()];
       if (num === undefined) return Promise.resolve({ ok: false, error: "Невідомий режим: " + name });
       return this.command(CMD_DO_SET_MODE, [1, num]);
     }
@@ -991,7 +994,8 @@
             if (!m) break;
             const pid = (m.fields.param_id || "").replace(/ +$/, "");
             if (pid !== name) continue;
-            if (Math.abs(Number(m.fields.param_value) - Number(value)) <= Math.max(1.0, Math.abs(value) * 0.01))
+            // float32 round-trip only: the old ±1 passed an unchanged WP_YAW_BEHAVIOR 2 as the requested 1
+            if (Math.abs(Number(m.fields.param_value) - Number(value)) <= Math.max(1e-3, Math.abs(value) * 1e-4))
               return { ok: true, value: m.fields.param_value };
             return { ok: false, error: `Параметр ${name} не змінився (у дроні ${m.fields.param_value}).` };
           }

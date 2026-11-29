@@ -18,7 +18,7 @@
      || /FMPiOS/.test(navigator.userAgent || ""));
   // Visible build tag so you can confirm an update actually landed (the APK does
   // NOT auto-update — you must reinstall it; the PWA updates on reopen).
-  const APP_VERSION = "2.5.118";
+  const APP_VERSION = "2.5.119";
   // The deployed app on the VPS — used by the APK (different origin, native fetch)
   // to check for / download updates. The PWA/desktop use same-origin paths.
   const VPS_BASE = "";  // self-host: optional external server for logs/updates; empty = same-origin only
@@ -1721,6 +1721,9 @@
     // (e.g. a half-finished update). Tell the user to reopen the app to finish updating.
     if (!live && params.viz && pts.length >= 2 && !(res.coverage_geo && res.coverage_geo.length)) {
       setMsg(t("Площа внесення недоступна — застаріла версія рушія. Повністю закрий і знову відкрий додаток, щоб завершити оновлення."), "error");
+    } else if (res.off_field_m > 2) {
+      // e.g. a cut-out that splits the field in two: the only way across is over it
+      setMsg(tf(t("Увага: {0} м маршруту йде через виріз або за межею поля — перевір на карті."), Math.round(res.off_field_m)), "warn");
     } else {
       setMsg(live
         ? tf(t("Кут {0}° — маршрут оновлено наживо."), res.angle_used)
@@ -2113,7 +2116,7 @@
       const next = () => {
         if (i >= urls.length) return;
         const u = urls[i++];
-        fetch(u, { mode: "no-cors" }).catch(() => { fail++; }).finally(() => {
+        fetch(u, { mode: "cors", credentials: "omit" }).then((r) => { if (!r.ok) fail++; }, () => { fail++; }).finally(() => {
           done++;
           if (done % 30 === 0) setMsg(tf(t("Завантажую карту офлайн: {0}/{1}…"), done, urls.length), null);
           if (done >= urls.length) resolve(); else next();
@@ -2914,6 +2917,7 @@
 
   // ---- MAVLink: live link to the drone (connect, telemetry, upload) --------
   let mavConnected = false;
+  window.__fmpLinkOpen = () => mavConnected;   // sw-register.js holds the update reload while this is true
   let mavConnecting = false;       // synchronous guard: true from the top of mavConnect until it settles
   let _autoReconnectTimer = null;  // pending boot auto-reconnect timer (cleared on manual connect/disconnect)
   let mavPollTimer = null;
@@ -3026,8 +3030,9 @@
     const lead = f.lead != null ? f.lead : 3;
     const idx = Math.max(0, Math.min((p.wp | 0) - lead, f.route.length - 1));
     if (idx < 1) return null;                       // майже нічого не пролетів
-    const rest = f.route.slice(idx);
+    let rest = f.route.slice(idx);
     if (rest.length < 2) return null;               // місія фактично завершена
+    if (p.pos && isFinite(p.pos[0]) && isFinite(p.pos[1])) rest = [[p.pos[0], p.pos[1]]].concat(rest);
     return { rest: rest, idx: idx, total: f.route.length, wp: p.wp };
   }
   function resumeHint() {
@@ -3051,7 +3056,11 @@
       const prev = resumeLoad();
       // прогрес не «відкочується» (ребут FC обнуляє лічильник місії)
       if (prev && prev.total === tot && prev.wp > wp) return;
-      localStorage.setItem(RESUME_KEY, JSON.stringify({ wp: wp, total: tot, ts: now }));
+      // Where it was while still flying the mission: the remainder starts there, so the rest of the
+      // interrupted pass is not skipped. Outside AUTO (RTL home) the last AUTO position is kept.
+      const inAuto = s.mode === "AUTO" && isFinite(s.lat) && isFinite(s.lon) && !(Math.abs(s.lat) < 0.01 && Math.abs(s.lon) < 0.01);
+      const pos = inAuto ? [s.lat, s.lon] : (prev && prev.total === tot && prev.wp === wp ? prev.pos : null);
+      localStorage.setItem(RESUME_KEY, JSON.stringify({ wp: wp, total: tot, ts: now, pos: pos || undefined }));
       resumeHint();
     } catch (e) {}
   }
@@ -3314,6 +3323,8 @@
       const route = (p && p.route && p.route.length) ? p.route : lastRoute;
       if (!route || !route.length) return { ok: false, error: t("Спочатку побудуй маршрут.") };
       const alt = parseFloat($("alt").value);
+      // An emptied or negative field is NaN / <1: the codec would write 0 m and the read-back would agree.
+      if (!(alt >= 1)) return { ok: false, error: t("Вкажи висоту польоту — щонайменше 1 м.") };
       const speed = Math.max(parseFloat($("speed").value) || 0, 0);
       const rtl = $("rtl").checked;
       const st = _mavLink.status();
@@ -3456,7 +3467,7 @@
       const mode = (!p || p.verify === undefined) ? "full" : p.verify;
       if (mode !== false) {
         try {
-          const v = (mode === "count")
+          const v = (mode === "count" && !res.warning)   // the final ACK was lost: only a full read-back proves the mission
             ? await _mavLink.verifyMissionCount(items.length)
             : await _mavLink.verifyMission(items, 60000);
           res.verify = v;
@@ -3479,7 +3490,7 @@
       // onboard edge guard takes the field edge from it (Ivan 16.11); the guard only watches.
       const fenceVio = vioOn();
       if (window.VIO_MODE.fenceUploadWanted(fenceVio, !!($("fence-upload") && $("fence-upload").checked),
-                                            !!(p && p.route && p.route.length), isInav)) {
+                                            !!(p && p.partial), isInav)) {
         try {
           const boundary = boundaryFromPolygon();
           const exclusions = collectExclusions();
@@ -5188,6 +5199,7 @@
         vio_climb: vioClimbUp,
         terrain: vioTerrain(),
         route: upRest,
+        partial: true,   // a remainder: the field contour in the FC's fence storage stays as it is
         onProgress: (s, tot) => setMsg(tf(t("Заливаю місію в дрон… {0}/{1} точок"), s, tot), null),
         turn_radius_m: isPlaneVehicle() ? null : (_rt ? Math.max(1, Math.min(10, _sp / 2)) : 0),
         verify: ($("mav-verify-fast") && $("mav-verify-fast").checked) ? "count" : "full",

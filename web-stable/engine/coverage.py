@@ -526,14 +526,62 @@ def generate_coverage(boundary, spacing, angle_deg, exclusions=None, anchor=None
     # Keep the WHOLE path inside the field and outside exclusions: reroute any
     # connector leg that would cut across a concave notch (outside the contour)
     # or across an exclusion. `poly` is the field minus exclusions = free space.
+    # Collapse any point pile-ups (e.g. micro-passes at a thin spike) so the route has
+    # no clustered waypoints — the centred pass placement can otherwise leave tiny gaps.
+    # BEFORE the reroute below: declustering after it deleted the detour corners that sit
+    # close to a pass end, and the leg then cut through the exclusion (up to 7 m deep on a
+    # 400 m test field, audit 29.11).
+    local_pts = _decluster(local_pts, min_gap)
+
     local_pts = _route_freespace(local_pts, poly,
                                  clearance=min(max(1.0, 0.1 * spacing), 5.0), ctx=_fs)
 
-    # Collapse any point pile-ups (e.g. micro-passes at a thin spike) so the route has
-    # no clustered waypoints — the centred pass placement can otherwise leave tiny gaps.
-    local_pts = _decluster(local_pts, min_gap)
-
     return [local_to_latlon(x, y, lat0, lon0) for x, y in local_pts]
+
+
+def point_inside(boundary):
+    """(lat, lon) inside the field: the vertex average when it is inside (unchanged for the
+    usual convex field), else shapely's representative point (a U- or L-shaped field)."""
+    lat0, lon0 = centroid(boundary)
+    if len(boundary) < 3:
+        return lat0, lon0
+    poly = Polygon([latlon_to_local(la, lo, lat0, lon0) for la, lo in boundary])
+    if not poly.is_valid:
+        poly = poly.buffer(0)
+    if poly.is_empty or poly.contains(Point(0.0, 0.0)):
+        return lat0, lon0
+    rp = poly.representative_point()
+    return local_to_latlon(rp.x, rp.y, lat0, lon0)
+
+
+def contour_lost_share(boundary):
+    """Share of the drawn area that repairing a self-crossing contour throws away
+    (0 for a simple polygon; ~0.5 for a bow-tie)."""
+    lat0, lon0 = centroid(boundary)
+    xy = [latlon_to_local(la, lo, lat0, lon0) for la, lo in boundary]
+    poly = Polygon(xy)
+    if poly.is_valid:
+        return 0.0
+    whole = sum(g.area for g in _polygonize_ring(xy))
+    kept = poly.buffer(0).area
+    return 0.0 if whole <= 0 else max(0.0, 1.0 - kept / whole)
+
+
+def _polygonize_ring(xy):
+    from shapely.ops import polygonize
+    return list(polygonize(unary_union(LineString(xy + xy[:1]))))
+
+
+def route_off_field_m(wps, boundary, exclusions=None):
+    """Metres of the route that run inside a cut-out or outside the field (1 m of slack:
+    passes legitimately run along the edge)."""
+    if len(wps) < 2:
+        return 0.0
+    free, lat0, lon0 = _free_polygon(boundary, exclusions)
+    if free is None or free.is_empty:
+        return 0.0
+    line = LineString([latlon_to_local(la, lo, lat0, lon0) for la, lo in wps])
+    return round(line.difference(free.buffer(1.0)).length, 1)
 
 
 def polygon_area_ha(boundary):

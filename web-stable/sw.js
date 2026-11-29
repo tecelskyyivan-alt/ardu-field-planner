@@ -16,7 +16,7 @@
  *     round-trip, and a shell bump no longer wipes the offline map.
  *   • /api/* , /downloads/* and non-GET requests are never cached.
  */
-const SHELL_CACHE = "fmp-shell-v138";         // bump this on every app deploy
+const SHELL_CACHE = "fmp-shell-v139";         // bump this on every app deploy
 const PYO_VERSION = "0.26.4";                // == pyodide-lock.json info.version
 const PYO_CACHE = "fmp-pyodide-" + PYO_VERSION;
 const TILE_CACHE = "fmp-tiles-v1";
@@ -52,9 +52,11 @@ const PYODIDE = [
 self.addEventListener("install", (e) => {
   self.skipWaiting();
   e.waitUntil((async () => {
-    // allSettled so one slow/blocked URL can't abort the whole install.
+    // The shell must be COMPLETE: a file that failed on a weak link fails the install, so the
+    // old worker and its cache stay (activate would otherwise delete the only working copy
+    // and the next offline start would be a 503). Pyodide below is optional: allSettled.
     const shell = await caches.open(SHELL_CACHE);
-    await Promise.allSettled(SHELL.map((u) => shell.add(new Request(u, { cache: "reload" }))));
+    await Promise.all(SHELL.map((u) => shell.add(new Request(u, { cache: "reload" }))));
     const pyo = await caches.open(PYO_CACHE);
     await Promise.allSettled(PYODIDE.map((u) => pyo.add(new Request(u, { cache: "reload" }))));
   })());
@@ -103,12 +105,17 @@ self.addEventListener("fetch", (e) => {
       const cache = await caches.open(TILE_CACHE);
       const hit = await cache.match(req);
       if (hit) return hit;
-      const res = await fetch(req).catch(() => null);
-      if (res && (res.ok || res.type === "opaque")) {
+      // The tile hosts send Access-Control-Allow-Origin: * — ask in CORS mode so the status is
+      // visible. An opaque (no-cors) answer hides a 403/429, and caching it kept that tile blank
+      // in the field forever. Only a real 200 is stored.
+      const res = await fetch(req.url, { mode: "cors", credentials: "omit" }).catch(() => null);
+      if (res && res.ok) {
         cache.put(req, res.clone()).catch(() => {});
         if (++tilePuts % 500 === 0) trimTiles(cache).catch(() => {});
+        return res;
       }
-      return res || new Response("", { status: 504 });
+      // No CORS answer (or an error status): pass the browser's own request through, uncached.
+      return (await fetch(req).catch(() => null)) || new Response("", { status: 504 });
     })());
     return;
   }
