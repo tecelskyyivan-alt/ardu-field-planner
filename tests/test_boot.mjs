@@ -113,6 +113,9 @@ check("app.js IIFE evaluates to the end without throwing" + (bootError ? "  → 
 // global was undefined during the 2.5.72 incident):
 check("late-file boot marker present (window.__fmpImportKml)", typeof sandbox.__fmpImportKml === "function");
 
+// The version (and the green «update» button) lives in ONE place, the header (Ivan, 03.12).
+check("one version label in the page", (htmlSrc.match(/class="ver-chip"/g) || []).length === 1 && htmlSrc.includes('id="plan-ver"'));
+
 // ---- the Android app looks for a new release by itself and marks the version label ----
 // (2.5.121: nothing told an APK user that a release existed; a tablet sat four versions behind.)
 async function androidBoot({ latest, online = true, checkedAgoMs = null }) {

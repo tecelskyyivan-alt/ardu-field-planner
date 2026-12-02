@@ -262,15 +262,17 @@ button.active { background: var(--accent-fill); color: #fff; border-color: var(-
 .toast.ok { color: var(--ok); border-color: #285644; }
 .toast.warn { color: var(--warn); border-color: #574a28; }
 
-#app-ver { margin-left: auto; opacity: .5; font-size: .8em; font-weight: 400; }
 /* The version label is the update button (a <button> since 2.5.122): no button chrome
    until there is an update, but it takes focus and shows it. */
-.ver-chip, #app-ver.ver-chip {
+.ver-chip {
   width: auto; min-height: 0; margin: 0; padding: 2px 4px; border: 0; border-radius: 10px;
   background: none; color: inherit; font: inherit; font-size: 12px; font-weight: 400;
 }
 .ver-chip:hover:not(.upd) { background: rgba(255, 255, 255, .06); opacity: 1; }
-.step #app-ver.ver-chip { margin-left: auto; font-size: 11px; }
+/* the long «v… → v… · оновити» button gets its own line instead of squeezing the subtitle */
+.sub:has(.ver-chip.upd) { flex-wrap: wrap; row-gap: 6px; }
+.sub:has(.ver-chip.upd) .sub-t { flex-basis: 100%; }
+
 
 /* ---- Mobile: panel becomes a full-screen drawer over the map --------------- */
 #panel-toggle {
@@ -569,7 +571,7 @@ button.active { background: var(--accent-fill); color: #fff; border-color: var(-
 
 .ver-chip { opacity: 0.65; font-size: 0.82em; cursor: pointer; }
 /* a newer release exists: the label is the update button, make it look like one */
-.ver-chip.upd, #app-ver.upd { opacity: 1; background: #2ea44f; color: #fff; padding: 2px 8px; border-radius: 10px; font-weight: 600; }
+.ver-chip.upd { opacity: 1; background: #2ea44f; color: #fff; padding: 2px 8px; border-radius: 10px; font-weight: 600; }
 
 /* Privacy-policy link at the foot of the panel (store requirement + plain good manners). */
 .legal { margin: 18px 0 0; padding-top: 12px; border-top: 1px solid var(--line-soft);
