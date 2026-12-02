@@ -12,7 +12,7 @@
 
   <!-- PWA: installable on PC + Android, updates delivered from the server. -->
   <link rel="manifest" href="manifest.json" crossorigin="use-credentials" />
-  <meta name="theme-color" content="#0a0f14" />
+  <meta name="theme-color" content="#0b0e12" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -38,7 +38,7 @@
         <h1>Field Mission Planner</h1>
         <button id="lang-toggle" type="button" class="lang-toggle" title="Мова / Language" aria-label="Мова / Language">EN</button>
       </div>
-      <p class="sub"><span class="sub-t">Обприскування поля · ArduCopter та ArduPlane</span><span id="plan-ver" class="ver-chip" title="Перевірити оновлення"></span></p>
+      <p class="sub"><span class="sub-t">Обприскування поля · ArduCopter та ArduPlane</span><button id="plan-ver" type="button" class="ver-chip" title="Перевірити оновлення"></button></p>
 
       <div class="tabs">
         <button class="tab active" data-tab="plan">План</button>
@@ -60,18 +60,18 @@
         <button id="dl-map" class="ghost">Зберегти карту району офлайн</button>
       </div>
 
-      <div class="step">
+      <div class="step" role="heading" aria-level="2">
         <span class="badge">1</span> Параметри маршруту
       </div>
 
-      <label>Висота польоту (над точкою зльоту), м
-        <input id="alt" type="number" value="50" min="1" step="1" />
+      <label class="row">Висота польоту (над точкою зльоту), м
+        <input id="alt" type="number" value="50" min="1" step="1" inputmode="decimal" autocomplete="off" />
       </label>
-      <label>Ширина внесення (крок проходів), м
-        <input id="spacing" type="number" value="20" min="1" step="1" />
+      <label class="row">Ширина внесення (крок проходів), м
+        <input id="spacing" type="number" value="20" min="1" step="1" inputmode="decimal" autocomplete="off" />
       </label>
-      <label>Кут проходів, ° <span id="angle-val" class="angle-val">0°</span>
-        <input id="angle" type="number" value="0" min="0" max="179" step="1" />
+      <label class="row">Кут проходів, ° <span id="angle-val" class="angle-val">0°</span>
+        <input id="angle" type="number" value="0" min="0" max="179" step="1" inputmode="decimal" autocomplete="off" />
       </label>
       <input id="angle-range" class="angle-range" type="range" value="0" min="0" max="179" step="1"
              aria-label="Кут проходів" />
@@ -79,11 +79,11 @@
         <input id="auto_angle" type="checkbox" checked />
         Автокут — мінімальний час польоту
       </label>
-      <label>Відступ від країв, м
-        <input id="margin" type="number" value="0" min="0" step="1" />
+      <label class="row">Відступ від країв, м
+        <input id="margin" type="number" value="0" min="0" step="1" inputmode="decimal" autocomplete="off" />
       </label>
-      <label>Швидкість, м/с
-        <input id="speed" type="number" value="12" min="1" step="0.5" />
+      <label class="row">Швидкість, м/с
+        <input id="speed" type="number" value="12" min="1" step="0.5" inputmode="decimal" autocomplete="off" />
       </label>
       <label class="row">
         <input id="rtl" type="checkbox" checked />
@@ -108,7 +108,7 @@
         <button id="vio-sortie-reset" type="button" style="display:none">Вильоти — спочатку</button>
       </div>
 
-      <div class="step">
+      <div class="step" role="heading" aria-level="2">
         <span class="badge">2</span> Побудова та експорт
       </div>
 
@@ -147,11 +147,11 @@
 
       <details id="hazards-group" class="io-group">
         <summary>Вирізи ЛЕП / рельєф</summary>
-        <label class="row" style="font-weight:400;margin:0 0 4px">Ширина вирізу, м <input id="cut-width" type="number" value="30" min="2" step="1" /></label>
+        <label class="row" style="font-weight:400;margin:0 0 4px">Ширина вирізу, м <input id="cut-width" type="number" value="30" min="2" step="1" inputmode="decimal" autocomplete="off" /></label>
         <button id="cut-auto" class="ghost"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>Знайти ЛЕП і вирізати (OSM)</button>
         <button id="cut-manual" class="ghost"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L20 8l-4-4L4 16z"/><path d="M14.5 5.5l4 4"/></svg>Накреслити виріз вручну</button>
         <div id="hazard-osm-warn" class="hint warn" style="display:none">OSM неповний — перевір очима, це НЕ гарантія. Немає ЛЕП в OSM? Накресли виріз вручну.</div>
-        <label class="row" style="font-weight:400;margin:8px 0 0">Запас висоти над рельєфом, м <input id="hazard-clearance" type="number" value="25" min="1" step="1" /></label>
+        <label class="row" style="font-weight:400;margin:8px 0 0">Запас висоти над рельєфом, м <input id="hazard-clearance" type="number" value="25" min="1" step="1" inputmode="decimal" autocomplete="off" /></label>
         <button id="haz-relief" class="ghost">Рельєф: висотні ліміти (карта висот)</button>
         <div id="hazard-list"></div>
       </details>
@@ -162,9 +162,9 @@
       </div><!-- /tab-plan -->
 
       <div id="tab-fly" class="tab-pane">
-      <div class="step">
+      <div class="step" role="heading" aria-level="2">
         Підключення до дрона
-        <span id="app-ver"></span>
+        <button id="app-ver" type="button" class="ver-chip" title="Перевірити оновлення"></button>
         <p class="hint">Кабель (USB) / радіо / мережа. Маршрут — у вкладці «План».</p>
       </div>
       <label>Тип зʼєднання
@@ -237,7 +237,7 @@
       <input id="mav-follow" type="checkbox" hidden />
       <div id="mav-hud" class="stats hidden"></div>
 
-      <div class="step" style="margin-top:14px">Захист GPS (глушіння / спуфінг)
+      <div class="step" role="heading" aria-level="2" style="margin-top:14px">Захист GPS (глушіння / спуфінг)
         <label class="row" style="font-weight:400;margin:4px 0 0">
           <input id="gps-guard-on" type="checkbox" checked /> Увімкнено
         </label>
@@ -249,7 +249,7 @@
       <p id="gps-guard-detail" class="hint" style="margin-top:2px"></p>
       <p class="hint">Контроль супутників / HDOP і стрибків позиції. При глушінні чи спуфінгу — звуковий сигнал і вібрація. Рішення (посадка / зміна режиму) — за оператором.</p>
 
-      <div class="step" style="margin-top:14px">Керування польотом</div>
+      <div class="step" role="heading" aria-level="2" style="margin-top:14px">Керування польотом</div>
       <p class="hint">Послідовність: ARM → «Старт місії» (AUTO). Тримайте готовність до перехоплення керування.</p>
       <div class="export-row">
         <button id="mav-arm" class="ghost" disabled>ARM</button>
@@ -286,10 +286,10 @@
       </div><!-- /tab-fly -->
 
       <div id="tab-stats" class="tab-pane">
-        <div class="step">Статистика польотів</div>
+        <div class="step" role="heading" aria-level="2">Статистика польотів</div>
         <div id="flight-stats"></div>
       <div id="sync-box">
-      <div class="step">
+      <div class="step" role="heading" aria-level="2">
         Резервна копія (свій сервер)
         <p class="hint">Опційно: зберігає поля, журнал польотів і параметри на твоєму сервері,
           щоб не втратити їх при заміні або втраті телефону. Дані йдуть лише на твій сервер.</p>
@@ -304,7 +304,7 @@
       </div><!-- /tab-stats -->
 
       <div id="tab-app" class="tab-pane">
-      <div class="step">
+      <div class="step" role="heading" aria-level="2">
         Встановити додаток
         <p class="hint">Працює офлайн. Встановив раз — далі оновлюється звідси.</p>
       </div>
