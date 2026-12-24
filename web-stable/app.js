@@ -18,7 +18,7 @@
      || /FMPiOS/.test(navigator.userAgent || ""));
   // Visible build tag so you can confirm an update actually landed (the APK does
   // NOT auto-update — you must reinstall it; the PWA updates on reopen).
-  const APP_VERSION = "2.5.123";
+  const APP_VERSION = "2.5.122";
   // The deployed app on the VPS — used by the APK (different origin, native fetch)
   // to check for / download updates. The PWA/desktop use same-origin paths.
   const VPS_BASE = "";  // self-host: optional external server for logs/updates; empty = same-origin only
@@ -5989,7 +5989,6 @@
     }
   }
   function vioOn() { return !!($("vio-mode") && $("vio-mode").checked); }
-  function vioHomeRing() { return !!($("vio-home-ring") && $("vio-home-ring").checked); }
   // GPS-denied (VIO) missions fly the TERRAIN frame (10): the legs and the end over home at the set
   // height above the ground by the FC's rangefinder, as the ardu-gps-denied missions fly (rfnd40).
   // Owner, field 05.11: «зроби щоб fmp літав за далекоміром — з vio». In the relative frame (3) the
@@ -6099,8 +6098,8 @@
   }
   function vioPlanned(route) { const p = vioPlanFor(route); return p ? p.route : route; }
   // Ivan 07.11: climb over home to 105 m (home keys to 100 m) only when the error at the end without a crossing fix is
-  // over the gate (climbNeeded: 40 m, 100 m with the companion's --home-ring); no forecast (not planned yet) -> climb. GPS mode: no VIO profile (`vio_home` null).
-  function vioClimbFor(route) { const p = vioPlanFor(route); return VIO.climbNeeded(p ? p.fc : null, vioHomeRing()); }
+  // over VIO.CLIMB_GATE_M (climbNeeded); no forecast (not planned yet) -> climb. GPS mode: no VIO profile (`vio_home` null).
+  function vioClimbFor(route) { const p = vioPlanFor(route); return VIO.climbNeeded(p ? p.fc : null); }
   // Upload and export fly the plan: wait for the engine's paths of their route(s). GPS mode: nothing to wait for.
   function vioPlanReady(routes) {
     if (!vioReady || !vioOn() || !vioHome) return Promise.resolve();
@@ -6274,12 +6273,11 @@
     const c = JSON.parse(localStorage.getItem(VIO_CFG) || "null");
     if (c) {
       if ($("vio-mode")) $("vio-mode").checked = !!c.on;
-      if ($("vio-home-ring")) $("vio-home-ring").checked = c.ring === true;
     }
   } catch (e) {}
-  ["vio-mode", "vio-home-ring"].forEach((id) => {
+  ["vio-mode"].forEach((id) => {
     if ($(id)) $(id).addEventListener("change", () => {
-      try { localStorage.setItem(VIO_CFG, JSON.stringify({ on: vioOn(), ring: vioHomeRing() })); } catch (e) {}
+      try { localStorage.setItem(VIO_CFG, JSON.stringify({ on: vioOn() })); } catch (e) {}
       vioRender();
       updateMissionStatus();
     });

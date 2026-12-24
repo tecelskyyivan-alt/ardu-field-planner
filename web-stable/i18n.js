@@ -255,8 +255,6 @@ window.FMP_TR = {
   " · маршрут навпаки": " · route reversed",
   " · замикання +{0} м": " · closing loop +{0} m",
   "У кінці ~{0} м — понад 20 м, дім може не знайтися.": "At the end ~{0} m — over 20 m, home may not be found.",
-  "Борт сам шукає дім (--home-ring 70)": "Companion finds home itself (--home-ring 70)",
-  "Познач, лише якщо цей прапорець увімкнено на борту: тоді підйому до 105 м над домом не буде на маршрутах до ~10 км, а не до ~4 км.": "Tick only if this flag is on in the companion: routes up to ~10 km, instead of ~4 km, then skip the climb over home to 105 m.",
   "Підйом над домом до 105 м: без поправок у кінці ~{0} м, понад {1} м.": "Climb over home to 105 m: ~{0} m at the end without fixes, over {1} m.",
   "Без підйому до 105 м: навіть без поправок у кінці ~{0} м, до {1} м.": "No climb to 105 m: even without fixes ~{0} m at the end, within {1} m.",
   "Обійти виріз чи небезпеку не вдалося — переліт іде над ними напряму.": "Could not route round a cut-out or hazard — the transit flies straight over it.",
