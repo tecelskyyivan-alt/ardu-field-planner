@@ -255,13 +255,14 @@
   // 50 m off the companion's 100 m retry finds it with the keys to the mission height (91-100 %, M17 03.11,
   // ardu-gps-denied §3.1.379). The climb costs +81 s and 5.5 % of the pack on M19 (audits/climb-105-2026-11-07).
   // M16 (46 m) and M19 (88 m) climb; a route under ~4 km does not.
-  // Ivan 24.12: no climb. The companion's `--home-ring 70` looks for home by itself: not known from 100 m over D, it
+  // Ivan 24.12: no climb below 100 m. The companion's `--home-ring 70` looks for home by itself: not known from 100 m over D, it
   // flies once round a 70 m hexagon there, and the keys to the mission height find home up to 100 m off (they know it
-  // within 50 m of a frame at 100 m: 72 frames of 72, 03.11, 18.11, 23.11; ardu-gps-denied §3.1.451). So 40 -> 100:
-  // only a route over ~9.9 km without one crossing fix still climbs. ONLY with that flag on the companion.
-  const CLIMB_GATE_M = 100;
+  // within 50 m of a frame at 100 m: 72 frames of 72, 03.11, 18.11, 23.11; ardu-gps-denied §3.1.451): only
+  // a route over ~9.9 km without one crossing fix still climbs. ONLY with that flag on the companion, which never
+  // reports it: the operator says so (#vio-home-ring, off by default); without it the gate stays 40.
+  const CLIMB_GATE_M = 40, CLIMB_GATE_RING_M = 100;
   // fc = crossingForecast(...) or null: no forecast (not planned yet, GPS mode) -> climb, the safe side.
-  function climbNeeded(fc) { return !(fc && fc.nofix_m <= CLIMB_GATE_M); }
+  function climbNeeded(fc, homeRing) { return !(fc && fc.nofix_m <= (homeRing === true ? CLIMB_GATE_RING_M : CLIMB_GATE_M)); }
   const CLOSURE_M = 100, CLOSURE_CLEAR_M = 30;   // make_missions_next.closure_point (close100)
 
   function toNE(home, lat, lng) {
@@ -511,7 +512,7 @@
     routeSpan, reachM, driftWithin, originArgs, parseLatLon, VIO_FAMILY, VIO_ALARM, vioWarnings, vioAlertDue,
     MEASURED, measuredShare, measuredMaxPath, measuredReachM, segPenaltyS, missionTime, energy,
     legNeedM, shortLegs, splitSorties,
-    AIRCRAFT_DRIFT, FORECAST_GATE_M, CLIMB_GATE_M, climbNeeded, CLOSURE_M, toNE, fromNE, planError, routeFixes,
+    AIRCRAFT_DRIFT, FORECAST_GATE_M, CLIMB_GATE_M, CLIMB_GATE_RING_M, climbNeeded, CLOSURE_M, toNE, fromNE, planError, routeFixes,
     forecastNE, crossingForecast,
     closurePoint, closureOn, closureOnPath, clearOfHome, planVioRoute, segmentHitsRing,
     ENVELOPE_M, ENVELOPE_PLAN, ENVELOPE_UNCAL, ORIGIN_TOL_M: 8.0 };

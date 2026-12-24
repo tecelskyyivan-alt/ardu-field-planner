@@ -308,13 +308,15 @@ check("sorties: budget below one point -> null", V.splitSorties(home, field, 10,
 }
 
 // Ivan 07.11: the climb over home to 105 m only when the error at the end WITHOUT a crossing fix is over the gate;
-// 24.12: 100 m, the reach of the companion's --home-ring 70
+// 24.12: 100 m, the reach of the companion's --home-ring 70, only when the operator says the companion has it
 {
-  check("climbNeeded: on nofix_m — 100 m -> no climb, 100.1 -> climb; no forecast / NaN -> climb; end_m does not decide",
-    V.CLIMB_GATE_M === 100 && !V.climbNeeded({ nofix_m: 100, end_m: 190 }) && V.climbNeeded({ nofix_m: 100.1, end_m: 1 }) &&
-    V.climbNeeded(null) && V.climbNeeded(undefined) && V.climbNeeded({ nofix_m: NaN }) && V.climbNeeded({ end_m: 15 }));
-  const out = (km) => V.climbNeeded(V.forecastNE([[0, 0], [km * 500, 0], [0, 0]], 13));   // there and back, km in all
-  check("9.2 km, the longest route flown, does not climb; 10 km does (nofix ~1 % of the path)", !out(9.2) && out(10));
+  for (const [ring, gate] of [[undefined, 40], [false, 40], [true, 100]])
+    check("climbNeeded, home-ring " + ring + ": " + gate + " m -> no climb, over -> climb; no forecast / NaN -> climb; end_m does not decide",
+      !V.climbNeeded({ nofix_m: gate, end_m: 190 }, ring) && V.climbNeeded({ nofix_m: gate + 0.1, end_m: 1 }, ring) &&
+      V.climbNeeded(null, ring) && V.climbNeeded(undefined, ring) && V.climbNeeded({ nofix_m: NaN }, ring) && V.climbNeeded({ end_m: 15 }, ring));
+  const out = (km, ring) => V.climbNeeded(V.forecastNE([[0, 0], [km * 500, 0], [0, 0]], 13), ring);   // there and back, km in all
+  check("without home-ring 3 km does not climb, 4.5 km does; with it 9.2 km does not, 10 km does",
+    !out(3) && out(4.5) && !out(9.2, true) && out(10, true));
 }
 
 // homeUploadGate (ardu-gps-denied rule 11, Ivan 15.11): a restored home is uploaded only after a tap this session

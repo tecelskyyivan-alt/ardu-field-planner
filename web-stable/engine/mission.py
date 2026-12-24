@@ -36,7 +36,7 @@ VIO_HOLD_END_S = 25.0
 # 10 / 0 % with keys to 40 m). 105, not 100: a key is the first frame AT or above its level. Ivan 07.11: only when the
 # companion may come back more than 50 m off even if no crossing fix registers (05.11 attempt 3: none, 83 m) — the
 # caller decides from the no-fix forecast (`climb`, vio-mode.js climbNeeded): below 50 m its 100 m retry finds home
-# with the keys to the mission height (91-100 %), to 100 m its `--home-ring 70` does (24.12, CLIMB_GATE_M); the climb
+# with the keys to the mission height (91-100 %), to 100 m its `--home-ring 70` does (24.12, CLIMB_GATE_RING_M); the climb
 # costs +81 s and 5.5 % of the pack on M19
 # (ardu-gps-denied audits/climb-105-2026-11-07, SITL 4.7.0).
 VIO_KEY_TOP_M = 105.0
