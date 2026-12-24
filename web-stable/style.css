@@ -41,6 +41,8 @@
 }
 
 * { box-sizing: border-box; }
+/* native scrollbars, number spinners, <select> lists and checkboxes follow the dark theme */
+html { color-scheme: dark; }
 html, body { height: 100%; margin: 0; }
 body {
   font-family: system-ui, "Segoe UI", Roboto, sans-serif;
@@ -78,7 +80,7 @@ body {
 .head { display: flex; align-items: center; gap: 10px; }
 .head h1 { flex: 1; min-width: 0; }
 h1 {
-  font-size: 19px; font-weight: 700; letter-spacing: -0.2px;
+  font-size: 19px; font-weight: 700; letter-spacing: -0.2px; text-wrap: balance;
   margin: 0 0 3px; color: var(--text);
 }
 .sub {
@@ -95,14 +97,14 @@ h1 {
 .tab {
   flex: 1; width: auto; margin: 0;
   padding: 10px 6px; min-height: 44px;
-  background: transparent;
-  color: var(--text-faint);
-  border: 1px solid transparent;
+  background: #121820;
+  color: var(--text-dim);
+  border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   font-size: 12.5px; font-weight: 600;
   transition: background .15s, color .15s, border-color .15s;
 }
-.tab:hover:not(.active) { color: var(--text-dim); background: #141b22; }
+.tab:hover:not(.active) { color: var(--text); background: #182029; border-color: #2a3742; }
 .tab.active { color: #fff; background: var(--accent-fill); border-color: var(--accent-fill); }
 .tab-pane { display: none; }
 .tab-pane.active { display: block; }
@@ -177,6 +179,7 @@ button, .dl-btn {
   background: #19212a; color: #d4dee8;
   transition: background .15s, border-color .15s, color .15s, transform .05s;
   user-select: none;
+  touch-action: manipulation;   /* no 300 ms double-tap-zoom wait on a phone */
 }
 /* :not(.active) — the generic hover used to repaint an ACTIVE tab / chip grey while
    the pointer sat on it, so the selected item looked deselected mid-click. */
@@ -185,7 +188,8 @@ button:active:not(:disabled) { transform: translateY(1px); }
 /* 0.4 dropped a label to 2.97:1 against its own surface — unreadable in daylight
    and easy to mistake for "broken". 0.55 keeps it clearly secondary at 4.5:1. */
 button:disabled { opacity: 0.55; cursor: not-allowed; }
-button:focus-visible, a.dl-btn:focus-visible, select:focus-visible, .tab:focus-visible {
+button:focus-visible, a.dl-btn:focus-visible, select:focus-visible, .tab:focus-visible,
+input[type=checkbox]:focus-visible, input[type=range]:focus-visible {
   outline: none; box-shadow: 0 0 0 3px var(--accent-dim);
 }
 button.primary {
@@ -258,7 +262,17 @@ button.active { background: var(--accent-fill); color: #fff; border-color: var(-
 .toast.ok { color: var(--ok); border-color: #285644; }
 .toast.warn { color: var(--warn); border-color: #574a28; }
 
-#app-ver { margin-left: auto; opacity: .5; font-size: .8em; font-weight: 400; }
+/* The version label is the update button (a <button> since 2.5.122): no button chrome
+   until there is an update, but it takes focus and shows it. */
+.ver-chip {
+  width: auto; min-height: 0; margin: 0; padding: 2px 4px; border: 0; border-radius: 10px;
+  background: none; color: inherit; font: inherit; font-size: 12px; font-weight: 400;
+}
+.ver-chip:hover:not(.upd) { background: rgba(255, 255, 255, .06); opacity: 1; }
+/* the long «v… → v… · оновити» button gets its own line instead of squeezing the subtitle */
+.sub:has(.ver-chip.upd) { flex-wrap: wrap; row-gap: 6px; }
+.sub:has(.ver-chip.upd) .sub-t { flex-basis: 100%; }
+
 
 /* ---- Mobile: panel becomes a full-screen drawer over the map --------------- */
 #panel-toggle {
@@ -557,7 +571,7 @@ button.active { background: var(--accent-fill); color: #fff; border-color: var(-
 
 .ver-chip { opacity: 0.65; font-size: 0.82em; cursor: pointer; }
 /* a newer release exists: the label is the update button, make it look like one */
-.ver-chip.upd, #app-ver.upd { opacity: 1; background: #2ea44f; color: #fff; padding: 2px 8px; border-radius: 10px; font-weight: 600; }
+.ver-chip.upd { opacity: 1; background: #2ea44f; color: #fff; padding: 2px 8px; border-radius: 10px; font-weight: 600; }
 
 /* Privacy-policy link at the foot of the panel (store requirement + plain good manners). */
 .legal { margin: 18px 0 0; padding-top: 12px; border-top: 1px solid var(--line-soft);
@@ -694,3 +708,23 @@ button.active { background: var(--accent-fill); color: #fff; border-color: var(-
 .build-busy .bb-card { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-radius: 12px; background: var(--panel); color: var(--text); font-weight: 700; }
 .build-busy .bb-spin { width: 22px; height: 22px; border: 3px solid var(--text-faint); border-top-color: var(--warn); border-radius: 50%; animation: bb-spin 0.8s linear infinite; will-change: transform; }
 @keyframes bb-spin { to { transform: rotate(360deg); } }
+
+/* ---- 2.5.122 design pass (Web Interface Guidelines) ------------------------- */
+/* A short number reads as "label … value": the field sits right, 92 px wide, the label
+   wraps on the left. Saves ~100 px of scrolling on the Plan tab. */
+label.row:has(> input[type=number]) { color: var(--text-dim); font-size: 12.5px; }
+/* «Скасувати побудову» is greyed out until a route exists: hidden instead of a dead
+   button right under the main action. */
+#cancel-build:disabled { display: none; }
+/* the auto-angle readout sits between the label and its field, the slider right under */
+label.row .angle-val { float: none; margin-left: auto; }
+label.row .angle-val + input[type=number] { margin-left: 10px; }
+label.row:has(#angle) { margin-bottom: 0; }
+/* No motion for people who asked the system for none. The GPS alarm stays red but
+   stops flashing; the build spinner stays as a still ring. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0s !important; scroll-behavior: auto !important; }
+  .gps-alarm { animation: none !important; background: #c1121f !important; }
+  .build-busy .bb-spin { animation-duration: 3s !important; }
+}
+

@@ -18,7 +18,7 @@
      || /FMPiOS/.test(navigator.userAgent || ""));
   // Visible build tag so you can confirm an update actually landed (the APK does
   // NOT auto-update — you must reinstall it; the PWA updates on reopen).
-  const APP_VERSION = "2.5.121";
+  const APP_VERSION = "2.5.122";
   // The deployed app on the VPS — used by the APK (different origin, native fetch)
   // to check for / download updates. The PWA/desktop use same-origin paths.
   const VPS_BASE = "";  // self-host: optional external server for logs/updates; empty = same-origin only
@@ -198,21 +198,14 @@
   // On entry, open showing the WHOLE of Ukraine (Ivan's request) — fitBounds adapts
   // the zoom to the screen (phone or desktop) so the whole country is always visible.
   map.fitBounds([[44.0, 22.0], [52.5, 40.4]]);
-  { const _av = document.getElementById("app-ver");
-    if (_av) {
-      _av.textContent = "v" + APP_VERSION + (IS_ANDROID ? " APK" : IS_IOS ? " iOS" : IS_QT ? " ПК" : " web");
-      // Tap the version (visible on every platform, incl. the APK where the «Додаток»
-      // tab is hidden) to check the server for an update.
-      _av.title = t("Перевірити оновлення");
-      _av.style.cursor = "pointer";
-      _av.addEventListener("click", () => checkUpdate());
-    } }
-  // Version chip in the Plan tab too, so the running build is visible at a glance
-  // (lets the user confirm an update actually landed). Tap = check for updates.
+  // The version, ONE place: the header, under the title — visible on every tab and every
+  // platform (incl. the APK, where the «Додаток» tab is hidden). It names the build too
+  // («v2.5.x APK»). Tap = check for an update. (2.5.122: the second copy in «Політ» is gone.)
+  const VER_LABEL = "v" + APP_VERSION + (IS_ANDROID ? " APK" : IS_IOS ? " iOS" : IS_QT ? " ПК" : " web");
   { const _pv = document.getElementById("plan-ver");
     if (_pv) {
-      _pv.textContent = "v" + APP_VERSION;
-      _pv.style.cursor = "pointer";
+      _pv.textContent = VER_LABEL;
+      _pv.title = t("Перевірити оновлення");
       _pv.addEventListener("click", () => checkUpdate());
     } }
   // Language toggle (UA / EN) — see i18n.js. The button shows the OTHER language.
@@ -5617,11 +5610,8 @@
   // access point without internet the request just fails quietly and is retried next hour.
   const UPD_DAY_MS = 24 * 3600 * 1000;
   function markUpdate(v, announce) {
-    for (const id of ["plan-ver", "app-ver"]) {
-      const el = $(id); if (!el) continue;
-      el.textContent = "v" + APP_VERSION + " → v" + v + " · " + t("оновити");
-      el.classList.add("upd");
-    }
+    const el = $("plan-ver");
+    if (el) { el.textContent = "v" + APP_VERSION + " → v" + v + " · " + t("оновити"); el.classList.add("upd"); }
     if (announce) setMsg(tf(t("Доступна нова версія v{0}. Натисни на номер версії вгорі панелі, щоб оновити."), v), "ok");
   }
   async function autoUpdateCheck() {
@@ -6108,7 +6098,7 @@
   }
   function vioPlanned(route) { const p = vioPlanFor(route); return p ? p.route : route; }
   // Ivan 07.11: climb over home to 105 m (home keys to 100 m) only when the error at the end without a crossing fix is
-  // over 40 m (VIO.climbNeeded); no forecast (not planned yet) -> climb. GPS mode: no VIO profile (`vio_home` null).
+  // over VIO.CLIMB_GATE_M (climbNeeded); no forecast (not planned yet) -> climb. GPS mode: no VIO profile (`vio_home` null).
   function vioClimbFor(route) { const p = vioPlanFor(route); return VIO.climbNeeded(p ? p.fc : null); }
   // Upload and export fly the plan: wait for the engine's paths of their route(s). GPS mode: nothing to wait for.
   function vioPlanReady(routes) {
