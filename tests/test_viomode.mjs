@@ -307,14 +307,14 @@ check("sorties: budget below one point -> null", V.splitSorties(home, field, 10,
     !V.segmentHitsRing([49.5, 24.0], [49.5, 24.003], sq) && !V.segmentHitsRing([49.5, 24.0], [49.503, 24.0], [sq[0], sq[1]]));
 }
 
-// Ivan 07.11: the climb over home to 105 m only when the error at the end WITHOUT a crossing fix is over 40 m
+// Ivan 07.11: the climb over home to 105 m only when the error at the end WITHOUT a crossing fix is over the gate;
+// 24.12: 100 m, the reach of the companion's --home-ring 70
 {
-  check("climbNeeded: on nofix_m — 40 m -> no climb, 40.1 -> climb; no forecast / NaN -> climb; end_m does not decide",
-    V.CLIMB_GATE_M === 40 && !V.climbNeeded({ nofix_m: 40, end_m: 90 }) && V.climbNeeded({ nofix_m: 40.1, end_m: 1 }) &&
+  check("climbNeeded: on nofix_m — 100 m -> no climb, 100.1 -> climb; no forecast / NaN -> climb; end_m does not decide",
+    V.CLIMB_GATE_M === 100 && !V.climbNeeded({ nofix_m: 100, end_m: 190 }) && V.climbNeeded({ nofix_m: 100.1, end_m: 1 }) &&
     V.climbNeeded(null) && V.climbNeeded(undefined) && V.climbNeeded({ nofix_m: NaN }) && V.climbNeeded({ end_m: 15 }));
-  const fc16 = V.forecastNE([[0, 0], [2265, 0], [0, 0]], 13);         // a 4.53 km route, M16's length
-  check("a 4.5 km route (M16) climbs, a 3 km one does not (nofix ~1 % of the path)",
-    V.climbNeeded(fc16) && !V.climbNeeded(V.forecastNE([[0, 0], [1500, 0], [0, 0]], 13)));
+  const out = (km) => V.climbNeeded(V.forecastNE([[0, 0], [km * 500, 0], [0, 0]], 13));   // there and back, km in all
+  check("9.2 km, the longest route flown, does not climb; 10 km does (nofix ~1 % of the path)", !out(9.2) && out(10));
 }
 
 // homeUploadGate (ardu-gps-denied rule 11, Ivan 15.11): a restored home is uploaded only after a tap this session

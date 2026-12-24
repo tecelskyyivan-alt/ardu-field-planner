@@ -6098,7 +6098,7 @@
   }
   function vioPlanned(route) { const p = vioPlanFor(route); return p ? p.route : route; }
   // Ivan 07.11: climb over home to 105 m (home keys to 100 m) only when the error at the end without a crossing fix is
-  // over 40 m (VIO.climbNeeded); no forecast (not planned yet) -> climb. GPS mode: no VIO profile (`vio_home` null).
+  // over VIO.CLIMB_GATE_M (climbNeeded); no forecast (not planned yet) -> climb. GPS mode: no VIO profile (`vio_home` null).
   function vioClimbFor(route) { const p = vioPlanFor(route); return VIO.climbNeeded(p ? p.fc : null); }
   // Upload and export fly the plan: wait for the engine's paths of their route(s). GPS mode: nothing to wait for.
   function vioPlanReady(routes) {
