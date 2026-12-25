@@ -6001,7 +6001,8 @@
   function vioModel() {
     return { speed: Math.max(parseFloat($("speed").value) || 0, 0.5),
       takeoffAlt: Math.max(parseFloat($("alt").value) || 0, 2),
-      packAh: 8.0, ahPerMin: 0.71 };   // 6S 8 Ah Li-ion, measured at 13 m/s (ardu-gps-denied energy.py)
+      packAh: 8.0, ahPerMin: 0.5 };   // 25.12: 9.24 km at 22 m/s took 5.0 Ah in 692 s of this model (0.43); 0.5 keeps every
+    // sortie under the companion's own 80 % (energy.py at 38 deg), else it answers NOT READY. 0.71 was the FC's ~2x over-read
   }
   const VIO_PACK_BUDGET = 0.8;     // a sortie may use up to 80 % of the pack (owner, 02.11)
   // ---- sorties (#60): a field over 80 % of the pack is split by legs; FMP keeps which are done.
