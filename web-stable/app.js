@@ -3015,11 +3015,12 @@
     // same call and have no splicePre concept, so they fall back to the historical default
     // (3) exactly as before — safe, since an unspliced mission's real lead is 2 or 3 anyway.
     const lead = f.lead != null ? f.lead : 3;
-    const idx = Math.max(0, Math.min((p.wp | 0) - lead, f.route.length - 1));
+    const idx = Math.max(0, (p.wp | 0) - lead);
     if (idx < 1) return null;                       // майже нічого не пролетів
-    let rest = f.route.slice(idx);
-    if (rest.length < 2) return null;               // місія фактично завершена
-    if (p.pos && isFinite(p.pos[0]) && isFinite(p.pos[1])) rest = [[p.pos[0], p.pos[1]]].concat(rest);
+    let rest = f.route.slice(idx);                  // порожньо — останню точку пройдено
+    if (rest.length && p.pos && isFinite(p.pos[0]) && isFinite(p.pos[1])) rest = [[p.pos[0], p.pos[1]]].concat(rest);
+    // On the way to the last point the rest is from here to it; without RTL a finished mission stays there, on that point.
+    if (rest.length < 2 || (rest.length === 2 && window.VIO_MODE.haversineM(rest[0][0], rest[0][1], rest[1][0], rest[1][1]) < 10)) return null;
     return { rest: rest, idx: idx, total: f.route.length, wp: p.wp };
   }
   function resumeAsk(rem, where) {
@@ -6015,10 +6016,10 @@
     if (!mavConnected) { try { uid = localStorage.getItem("fmp_fc_uid"); } catch (e) {} }
     return VIO.droneBattery(flightSummaries, uid);
   }
-  // A field over one pack: the pilot turns back when he decides (the RTL
+  // A field over a whole pack: the pilot turns back when he decides (the RTL
   // switch), swaps the pack, puts the drone on «Д» and flies on by the AUTO switch (owner, 26.12). The field stays one
   // route, and its own end is not flown on this pack.
-  function vioPilotEnds(route) { return VIO.overPack(vioHome, route, vioModel()); }
+  function vioPilotEnds(route) { return VIO.pilotEnds(vioHome, route, vioModel()); }
   // The route FMP means to fly next.
   function planRoute() { return vioPlanned(lastRoute); }
   // ---- crossing fixes (2.5.107-108, ardu-gps-denied plan 3.1): the mission a VIO route flies — as built or reversed
@@ -6210,12 +6211,11 @@
       const m = vioModel();
       // No time / battery share / fix forecast here: the pack is a built-in assumption, not the pilot's
       // data, and the lines were in the way (owner, 12.11).
-      const pilotEnds = vioPilotEnds(flyRoute);
-      if (pilotEnds) lines.push("✅ " + tf(t("Батарей на поле: ~{0} ({1} % за хвилину, {2}). Повертай сам тумблером RTL, після заміни постав на «Д» і вмикай AUTO."),
+      if (VIO.overPack(vioHome, flyRoute, m)) lines.push("✅ " + tf(t("Батарей на поле: ~{0} ({1} % за хвилину, {2}). Повертай сам тумблером RTL, після заміни постав на «Д» і вмикай AUTO."),
         Math.ceil(VIO.packs(vioHome, flyRoute, m)), m.pctPerMin.toFixed(1), vioBattery() ? t("за останніми польотами") : t("польотів цього дрона ще нема")));
       if (plan) {
         const fc = plan.fc;
-        if (!pilotEnds && fc.end_m > VIO.FORECAST_GATE_M)
+        if (!vioPilotEnds(flyRoute) && fc.end_m > VIO.FORECAST_GATE_M)
           lines.push("⚠️ " + tf(t("У кінці ~{0} м — понад 20 м, дім може не знайтися."), Math.round(fc.end_m)));
         // the safe transit could not route round it, so a straight segment still crosses one (2.5.108)
         if (plan.blocked) lines.push("⚠️ " + t("Обійти виріз чи небезпеку не вдалося — переліт іде над ними напряму."));

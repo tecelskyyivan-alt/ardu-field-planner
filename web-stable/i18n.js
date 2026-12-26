@@ -209,9 +209,6 @@ window.FMP_TR = {
   "Маршрут не побудовано.": "No route built.",
   // ---- GPS-denied (VIO) compatibility: FMP #52-#60 (2026-11-03) ----
   "Висота над землею (рамка рельєфу, далекомір)": "Height above ground (terrain frame, rangefinder)",
-  "АКБ, А·год": "Battery, Ah",
-  "Витрата, А·год/хв": "Consumption, Ah/min",
-  "Місія без GPS: зліт, 5 с над домом, маршрут, повернення на висоті, 25 с над домом (прив'язка дому), посадка. Поле понад 80 % АКБ ділиться на вильоти.": "No-GPS mission: takeoff, 5 s over home, the route, back at altitude, 25 s over home (home fix), land. A field over 80 % of the battery is split into sorties.",
   "Досяжність за польотами апарата (найгірше ": "Reach from this aircraft's flights (worst ",
   " % шляху) при допуску ": " % of path) at a tolerance of ",
   " м: ~": " m: ~",
@@ -227,7 +224,6 @@ window.FMP_TR = {
   " — якщо спрацює BATT_CRT (LAND), дрон сяде там, у полі.": " — if BATT_CRT (LAND) fires, the drone lands there, in the field.",
   "{0} з {1} галсів коротші за {2} м — {3} м/с на них не набирається (розгін і гальмування).": "{0} of {1} legs are shorter than {2} m — {3} m/s is not reached on them (acceleration and braking).",
   "Галси довші за {0} м — {1} м/с набирається.": "Legs are longer than {0} m — {1} m/s is reached.",
-  "Навіть одна точка маршруту не влазить у 80 % АКБ — перевір АКБ і витрату.": "Not even one route point fits in 80 % of the battery — check the battery and consumption.",
   " с тому)": " s ago)",
   "перед ARM": "before ARM",
   "Місія у FC НЕ та, що залив FMP. Увімкнути мотори все одно?": "The FC's mission is NOT the one FMP uploaded. Arm anyway?",

@@ -85,8 +85,6 @@ const far = [[49.5 + 1000 / 111195, 24.0]];
 const mt = V.missionTime(home, far, { speed: 10, takeoffAlt: 40 });
 check("missionTime out-and-back 1 km @10 m/s = 291 s (2 segments)",
   near(mt.total_s, 291, 0.5) && mt.segments === 2 && near(mt.path_m, 2000, 1));
-const en = V.energy(600, 0.71, 8);
-check("energy: 10 min × 0.71 Ah/min = 7.1 Ah = 88.75 % of 8 Ah", near(en.ah, 7.1, 1e-9) && near(en.pct, 88.75, 1e-9));
 
 // ---- #57 short legs ----
 check("leg need: 22 m/s -> 242 m, 13 m/s -> 84.5 m", near(V.legNeedM(22), 242, 1e-9) && near(V.legNeedM(13), 84.5, 1e-9));
@@ -324,6 +322,38 @@ check("2 clipped edge passes of 9 at 17 m/s: counted short, but not mostly -> no
   check("gate: phone 11 m away (by eye is fine) -> no warning", near_.ok === true && near_.warnM === undefined);
   check("gate: the phone never unblocks a restored home",
     V.homeUploadGate(H, { restored: true, confirmed: false, me: { lat: 49.5, lng: 24.0 } }).ok === false);
+}
+
+// ---- 2.5.124: what FMP drops when the pilot ends the flight, against the companion's own rule ----
+{
+  const home = { lat: 50, lng: 30 }, at = (n, e) => V.fromNE(home, [n, e]);
+  const field = (len) => { const r = []; for (let i = 0; i < 10; i++) { const a = at(150, 100 + i * 40), b = at(150 + len, 100 + i * 40); r.push(...(i % 2 ? [b, a] : [a, b])); } return r; };
+  const m = { speed: 22, takeoffAlt: 40, pctPerMin: 6.25 }, plan = (len) => V.planVioRoute(home, field(len), 22, false);
+  // 10.1-10.9 km: the companion counts 76-79 % of the pack and wants the climb; without it NOT READY, for good
+  for (const len of [920, 950, 980]) { const p = plan(len);
+    check(`field ${len} m: over 80 % of a pack, the climb and the warning stay`, V.overPack(home, p.route, m) && V.climbNeeded(p.fc) && !V.pilotEnds(home, p.route, m)); }
+  check("field over a whole pack: the pilot ends it", V.pilotEnds(home, plan(1700).route, m));
+}
+
+// ---- 2.5.124: go on after an interrupted flight, for every user: app.js's own functions, cut out of the file ----
+{
+  const app = fs.readFileSync(path.join(HERE, "web-stable", "app.js"), "utf8");
+  const cut = (name) => { const i = app.indexOf(`  function ${name}(`); return app.slice(i, app.indexOf("\n  }\n", i) + 4); };
+  const store = {}, c = { window: { VIO_MODE: V }, localStorage: { setItem: (k, v) => { store[k] = v; } }, isFinite, Math, JSON, Date: { now: () => c.t }, t: 0,
+    f: { route: Array.from({ length: 40 }, (_, i) => [50 + i / 1000, 30]), lead: 3, wpTotal: 44 } };
+  vm.createContext(c);
+  vm.runInContext(`const RESUME_KEY = "p"; let _resumeSavedAt = 0; const resumeHint = () => {}, flownLoad = () => f;
+    const resumeLoad = () => JSON.parse(store.p || "null");` + cut("resumeRemaining") + cut("missionProgressTick"), Object.assign(c, { store }));
+  const tick = (wp, lat, o) => { c.t += 5000; c.s = Object.assign({ armed: true, wp_current: wp, wp_total: 44, mode: "AUTO", lat, lon: 30 }, o); vm.runInContext("missionProgressTick(s)", c); };
+  const rem = () => vm.runInContext("resumeRemaining()", c);
+  tick(23, 50.0195); tick(23, 50.0, { mode: "RTL" });
+  let r = rem(); check("resume: cut mid-field -> from where it left AUTO", r && r.idx === 20 && r.rest.length === 21 && r.rest[0][0] === 50.0195);
+  tick(1, 50.0); check("resume: the counter back at 1 after a swap does not lose the place", rem() && rem().idx === 20);
+  tick(42, 50.0381); r = rem(); check("resume: cut on the way to the last point -> the rest of that pass", r && r.rest.length === 2 && r.rest[0][0] === 50.0381);
+  tick(42, 50.03899); check("resume: at the last point (a mission without RTL ends there) -> nothing left", rem() === null);
+  tick(43, 50.03); check("resume: past the last point -> nothing left", rem() === null);
+  tick(4, 50.0005); tick(9, 50.0055); check("resume: the finished mission flown again starts over", rem() && rem().idx === 6);
+  c.f.wpTotal = 30; check("resume: progress on another app's mission is not this one's", rem() === null);
 }
 
 console.log("\nRESULT: " + (failed ? `${failed} FAILURE(S)` : "ALL CHECKS PASSED"));

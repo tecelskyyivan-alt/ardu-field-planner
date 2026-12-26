@@ -140,11 +140,6 @@
       ((o && o.landS != null) ? o.landS : 35);
     return { total_s: total, path_m: path, segments: segs };
   }
-  // Charge for that time: Ah/min measured at 13 m/s on the 6S Li-ion pack (issue #56: 0.71).
-  function energy(totalS, ahPerMin, packAh) {
-    const ah = totalS / 60 * ahPerMin;
-    return { ah, pct: packAh > 0 ? 100 * ah / packAh : null };
-  }
 
   // ---- short legs (FMP #57): the copter needs ~v²/(2·WP_ACC) to reach v and as much to
   // stop; with S-curve margin 2.5×. Passes = segments longer than 1.5 × the pass spacing
@@ -169,6 +164,9 @@
   const PACK_BUDGET = 0.8;
   function packs(home, route, m) { return missionTime(home, route, m).total_s / 60 * m.pctPerMin / (100 * PACK_BUDGET); }
   function overPack(home, route, m) { return packs(home, route, m) > 1; }
+  // Not even a whole pack reaches the route's end: the pilot ends the flight. Between 80 and 100 % it can still be flown
+  // to its end, so it keeps the climb and the warning (the companion, by its own model, asks for them there: 10.1-10.9 km).
+  function pilotEnds(home, route, m) { return packs(home, route, m) * PACK_BUDGET > 1; }
 
   // What one logged flight says of the battery, from its ~1 Hz samples {t ms, bp %, bv V}; null = nothing. Under 5 min
   // the rate reads low (the first 5 min: a median 0.94 of the whole flight's, 11 FC logs 05.11-25.12). A percent that
@@ -499,8 +497,8 @@
 
   global.VIO_MODE = { fenceUploadWanted, haversineM, homeUploadGate, HOME_PHONE_WARN_M, bearingDeg, compass8, relativeDeg, sideWord, nearestOnRing,
     routeSpan, reachM, driftWithin, originArgs, parseLatLon, VIO_FAMILY, VIO_ALARM, vioWarnings, vioAlertDue,
-    MEASURED, measuredShare, measuredMaxPath, measuredReachM, segPenaltyS, missionTime, energy,
-    legNeedM, shortLegs, overPack, packs, flightBattery, droneBattery, packNotFull,
+    MEASURED, measuredShare, measuredMaxPath, measuredReachM, segPenaltyS, missionTime,
+    legNeedM, shortLegs, overPack, pilotEnds, packs, flightBattery, droneBattery, packNotFull,
     AIRCRAFT_DRIFT, FORECAST_GATE_M, CLIMB_GATE_M, climbNeeded, CLOSURE_M, toNE, fromNE, planError, routeFixes,
     forecastNE, crossingForecast,
     closurePoint, closureOn, closureOnPath, clearOfHome, planVioRoute, segmentHitsRing,
