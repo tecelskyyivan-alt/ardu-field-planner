@@ -125,9 +125,7 @@
     return v <= 13 ? v / 2.5 + 1 : 6.2 + (v - 13) * (13.65 - 6.2) / (22 - 13);
   }
   // home -> route… -> home, VIO profile: climb at 2.5 m/s, holds 5 + 25 s, ~35 s LAND.
-  // Returns {total_s, path_m, segments}. o: {speed, takeoffAlt, holdStart, holdEnd, landS, climb, closure}.
-  // closure (2.5.108, the sortie split): budget the closure the crossing planner may add — the longer of the two
-  // directions' last -> closure point -> home over last -> home, one segment more.
+  // Returns {total_s, path_m, segments}. o: {speed, takeoffAlt, holdStart, holdEnd, landS, climb}.
   function missionTime(home, route, o) {
     const v = Math.max(+(o && o.speed) || 0, 0.5);
     const climb = (o && o.climb) || 2.5;
@@ -137,24 +135,10 @@
       const d = haversineM(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]);
       if (d > 0.5) { path += d; segs++; }
     }
-    if (o && o.closure && route && route.length > 1) {
-      const f = toNE(home, route[0][0], route[0][1]), l = toNE(home, route[route.length - 1][0], route[route.length - 1][1]);
-      let extra = 0;
-      for (const [a, b] of [[f, l], [l, f]]) {
-        const cp = closurePoint(a, b);
-        if (cp) extra = Math.max(extra, Math.hypot(b[0] - cp[0], b[1] - cp[1]) + CLOSURE_M - Math.hypot(b[0], b[1]));
-      }
-      if (extra > 0) { path += extra; segs++; }
-    }
     const hold = ((o && o.holdStart != null) ? o.holdStart : 5) + ((o && o.holdEnd != null) ? o.holdEnd : 25);
     const total = path / v + segs * segPenaltyS(v) + ((o && o.takeoffAlt) || 0) / climb + hold +
       ((o && o.landS != null) ? o.landS : 35);
     return { total_s: total, path_m: path, segments: segs };
-  }
-  // Charge for that time: Ah/min measured at 13 m/s on the 6S Li-ion pack (issue #56: 0.71).
-  function energy(totalS, ahPerMin, packAh) {
-    const ah = totalS / 60 * ahPerMin;
-    return { ah, pct: packAh > 0 ? 100 * ah / packAh : null };
   }
 
   // ---- short legs (FMP #57): the copter needs ~v²/(2·WP_ACC) to reach v and as much to
@@ -176,30 +160,34 @@
     return { need, passes, short, mostly: passes > 0 && 2 * short > passes };
   }
 
-  // ---- sorties (FMP #60, owner 02.11): a field over the pack budget is split by legs;
-  // each sortie = home → a run of the route → home (the VIO profile), within budgetS by
-  // missionTime. Cuts go after a pass end (the next segment is a connector, ≤ 1.5 ×
-  // spacing) so the next sortie starts on the next pass; if no connector fits, the cut
-  // lands mid-pass and the next sortie starts on that same point (nothing is skipped).
-  // Returns [{from, to}] index ranges into route (inclusive), or null if one point alone
-  // does not fit.
-  function splitSorties(home, route, budgetS, o, spacing) {
-    const n = (route || []).length, out = [];
-    const minPass = 1.5 * (spacing || 0);
-    const seg = (i) => haversineM(route[i][0], route[i][1], route[i + 1][0], route[i + 1][1]);
-    let from = 0;
-    while (from < n) {
-      let to = from;
-      if (missionTime(home, route.slice(from, from + 1), o).total_s > budgetS) return null;
-      while (to + 1 < n && missionTime(home, route.slice(from, to + 2), o).total_s <= budgetS) to++;
-      if (to === n - 1) { out.push({ from, to }); break; }
-      let cut = -1;
-      for (let j = to; j > from; j--) if (seg(j) <= minPass) { cut = j; break; }
-      if (cut >= 0) { out.push({ from, to: cut }); from = cut + 1; }
-      else { out.push({ from, to }); from = to; if (to === out[out.length - 1].from) return null; }
-    }
-    return out;
+  // Packs a route takes at PACK_BUDGET of each (owner, 02.11: 80 %), m: missionTime's o + {pctPerMin}.
+  const PACK_BUDGET = 0.8;
+  function packs(home, route, m) { return missionTime(home, route, m).total_s / 60 * m.pctPerMin / (100 * PACK_BUDGET); }
+  function overPack(home, route, m) { return packs(home, route, m) > 1; }
+  // Not even a whole pack reaches the route's end: the pilot ends the flight. Between 80 and 100 % it can still be flown
+  // to its end, so it keeps the climb and the warning (the companion, by its own model, asks for them there: 10.1-10.9 km).
+  function pilotEnds(home, route, m) { return packs(home, route, m) * PACK_BUDGET > 1; }
+
+  // What one logged flight says of the battery, from its ~1 Hz samples {t ms, bp %, bv V}; null = nothing. Under 5 min
+  // the rate reads low (the first 5 min: a median 0.94 of the whole flight's, 11 FC logs 05.11-25.12). A percent that
+  // rose is a pack swapped with the link down: the FC counts from 99 % at every power-up.
+  const FLIGHT_MIN_S = 300;
+  function flightBattery(samples) {
+    const s = (samples || []).filter((p) => p.bp != null);
+    if (s.length < 2) return null;
+    const a = s[0], b = s[s.length - 1], sec = (b.t - a.t) / 1000, used = a.bp - b.bp;
+    if (sec < FLIGHT_MIN_S || used <= 0 || s.some((p, i) => i && p.bp > s[i - 1].bp)) return null;
+    return { pct_per_min: used / sec * 60, v_start: a.bv };
   }
+  // The drone's own last 3 such flights (oldest first in `flights`): the highest rate and start voltage; null = none.
+  // On those logs the highest of 3 is at most 15 % under the next flight's rate.
+  function droneBattery(flights, uid) {
+    const l = uid ? flights.filter((f) => f.fc_uid === uid && f.battery).slice(-3).map((f) => f.battery) : [];
+    return l.length ? { pctPerMin: Math.max(...l.map((b) => b.pct_per_min)), vFull: Math.max(...l.map((b) => b.v_start || 0)) } : null;
+  }
+  // Not a full pack, by the voltage: the FC's percent cannot tell. Those logs started at 97.9 % of the best start or
+  // more with a full pack, at 95.9 % or less with a used one.
+  function packNotFull(v, vFull) { return v != null && v < 0.97 * vFull; }
 
   // vio.args lines for the companion: one argument per line (#97).
   function originArgs(home) {
@@ -418,7 +406,7 @@
     return c && clearOfHome([last, c.cp]) ? c.cp : null;
   }
 
-  // The VIO mission FMP flies for `route` (the whole field or one sortie): as built or reversed — so the transit from
+  // The VIO mission FMP flies for `route`: as built or reversed — so the transit from
   // home crosses the legs — each open or closed over the transit. Chosen by the forecast: the lowest error at the end
   // plus the worst on the way (the home fix and the field both count: a reversal can keep the end and double the
   // error mid-field, M16 20 -> 40 m); a near tie (0.5 m) goes to the simpler one — reversing is free, closing costs
@@ -509,8 +497,8 @@
 
   global.VIO_MODE = { fenceUploadWanted, haversineM, homeUploadGate, HOME_PHONE_WARN_M, bearingDeg, compass8, relativeDeg, sideWord, nearestOnRing,
     routeSpan, reachM, driftWithin, originArgs, parseLatLon, VIO_FAMILY, VIO_ALARM, vioWarnings, vioAlertDue,
-    MEASURED, measuredShare, measuredMaxPath, measuredReachM, segPenaltyS, missionTime, energy,
-    legNeedM, shortLegs, splitSorties,
+    MEASURED, measuredShare, measuredMaxPath, measuredReachM, segPenaltyS, missionTime,
+    legNeedM, shortLegs, overPack, pilotEnds, packs, flightBattery, droneBattery, packNotFull,
     AIRCRAFT_DRIFT, FORECAST_GATE_M, CLIMB_GATE_M, climbNeeded, CLOSURE_M, toNE, fromNE, planError, routeFixes,
     forecastNE, crossingForecast,
     closurePoint, closureOn, closureOnPath, clearOfHome, planVioRoute, segmentHitsRing,

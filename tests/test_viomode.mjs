@@ -85,8 +85,6 @@ const far = [[49.5 + 1000 / 111195, 24.0]];
 const mt = V.missionTime(home, far, { speed: 10, takeoffAlt: 40 });
 check("missionTime out-and-back 1 km @10 m/s = 291 s (2 segments)",
   near(mt.total_s, 291, 0.5) && mt.segments === 2 && near(mt.path_m, 2000, 1));
-const en = V.energy(600, 0.71, 8);
-check("energy: 10 min × 0.71 Ah/min = 7.1 Ah = 88.75 % of 8 Ah", near(en.ah, 7.1, 1e-9) && near(en.pct, 88.75, 1e-9));
 
 // ---- #57 short legs ----
 check("leg need: 22 m/s -> 242 m, 13 m/s -> 84.5 m", near(V.legNeedM(22), 242, 1e-9) && near(V.legNeedM(13), 84.5, 1e-9));
@@ -110,43 +108,37 @@ const sl17 = V.shortLegs(tilted, 17, 80);
 check("2 clipped edge passes of 9 at 17 m/s: counted short, but not mostly -> no warning (14.11)",
   near(sl17.need, 144.5, 1e-9) && sl17.passes === 9 && sl17.short === 2 && sl17.mostly === false);
 
-// ---- #60 sorties ----
-// 12 passes of 400 m, 20 m apart; budget 4 min at 10 m/s
-const field = [];
-for (let k = 0; k < 12; k++) {
-  const a = [49.501, 24 + k * dE], b = [49.501 + 400 / 111195, 24 + k * dE];
-  if (k % 2) field.push(b, a); else field.push(a, b);
-}
-const o = { speed: 10, takeoffAlt: 40 };
-const so = V.splitSorties(home, field, 240, o, 20);
-const covered = new Set();
-so.forEach((r) => { for (let i = r.from; i <= r.to; i++) covered.add(i); });
-check("sorties: more than one, every point flown, each within the budget",
-  so.length > 1 && covered.size === field.length &&
-  so.every((r) => V.missionTime(home, field.slice(r.from, r.to + 1), o).total_s <= 240));
-check("sorties cut after a pass end: each sortie has whole passes (even count, starts on a pass start)",
-  so.every((r) => (r.to - r.from + 1) % 2 === 0 && r.from % 2 === 0));
-check("sorties: one fits -> one", V.splitSorties(home, field, 1e6, o, 20).length === 1);
-// 2.5.108: the closure the crossing planner may add is in each sortie's budget (240 s: 6 sorties without, 7 with it)
-const oc = Object.assign({ closure: true }, o), soc = V.splitSorties(home, field, 240, oc, 20);
-check("sorties with the closure budget: 7 instead of 6, each fits with its closure",
-  so.length === 6 && soc.length === 7 && soc.every((r) => V.missionTime(home, field.slice(r.from, r.to + 1), oc).total_s <= 240));
+// ---- 26.12: a field over one pack is one route, the pilot turns back himself ----
 {
-  const M16ll = [[-667.7, 431.1], [-12.4, 315.6], [-24.5, 236.5], [-682.8, 352.6], [-698.0, 274.0], [-36.6, 157.4],
-    [-48.8, 78.3], [-713.2, 195.5], [-728.3, 116.9], [-60.9, -0.8]].map((ne) => V.fromNE(home, ne));
-  const a = V.missionTime(home, M16ll, { speed: 13 }), b = V.missionTime(home, M16ll, { speed: 13, closure: true });
-  check("missionTime closure: M16 +98.8 m (= the planner's closure, the reversed one has none) and one segment more",
-    near(b.path_m - a.path_m, 98.79, 0.05) && b.segments === a.segments + 1);
-  // the sorties field starts 111 m out (nothing to close over) and ends 246 m out: only the reversed mission closes
-  check("missionTime closure: the reversed direction's closure is budgeted too (+99.8 m on the sorties field)",
-    near(V.missionTime(home, field, oc).path_m - V.missionTime(home, field, o).path_m, 99.807, 0.01));
-  const nearHome = [[50, 0], [50, 100], [0, 100]].map((ne) => V.fromNE(home, ne));    // both ends within 120 m
-  check("missionTime closure: nothing to close over (a 1-point route, both ends within 120 m) -> nothing added",
-    V.missionTime(home, M16ll.slice(0, 1), { speed: 13, closure: true }).path_m === V.missionTime(home, M16ll.slice(0, 1), { speed: 13 }).path_m &&
-    V.missionTime(home, nearHome, oc).path_m === V.missionTime(home, nearHome, o).path_m);
+  const m = { speed: 10, takeoffAlt: 40, pctPerMin: 12.5 };              // 80 % = 384 s
+  const out = (d) => [[49.5 + d / 111195, 24.0]];                        // there and back: d/5 + 91 s
+  check("overPack: 80 % of the pack is the limit", !V.overPack(home, out(1460), m) && V.overPack(home, out(1470), m));
 }
-check("sorties: budget below one point -> null", V.splitSorties(home, field, 10, o, 20) === null);
 
+// ---- 26.12: the battery rate is the drone's own, from its logged flights ----
+{
+  // a flight of `min` minutes, from `bp` % at `rate` %/min, 1 Hz, whole percents as the FC sends them
+  const fly = (min, rate, bp = 99, bv = 24.6) => Array.from({ length: min * 60 + 1 }, (_, i) =>
+    ({ t: i * 1000, bp: Math.floor(bp - rate * i / 60), bv: bv - i / 600 }));
+  const b = V.flightBattery(fly(10, 5));
+  check("flightBattery: %/min and the start voltage", near(b.pct_per_min, 5, 0.11) && b.v_start === 24.6);
+  check("flightBattery: a part-used pack counts the same", near(V.flightBattery(fly(8, 5, 66)).pct_per_min, 5, 0.13));
+  check("flightBattery: under 5 min says nothing", V.flightBattery(fly(4, 5)) === null);
+  check("flightBattery: a pack swapped with the link down says nothing",
+    V.flightBattery(fly(6, 5).concat(fly(6, 1, 60).map((p) => ({ ...p, t: p.t + 400000 })))) !== null &&
+    V.flightBattery(fly(6, 5).concat(fly(6, 5, 90).map((p) => ({ ...p, t: p.t + 400000 })))) === null);
+  check("flightBattery: no battery sensor, or no flight, says nothing",
+    V.flightBattery(fly(10, 5).map((p) => ({ ...p, bp: null }))) === null && V.flightBattery(fly(10, 0)) === null &&
+    V.flightBattery([]) === null && V.flightBattery(undefined) === null);
+
+  const rec = (uid, r, v) => ({ fc_uid: uid, battery: r ? { pct_per_min: r, v_start: v } : null });
+  const log = [rec("a", 9, 26), rec("a", 4, 24.4), rec("b", 8, 16.8), rec("a", 5, 24.7), rec(null, 7, 25), rec("a", null), rec("a", 3, 24.5)];
+  const a = V.droneBattery(log, "a");
+  check("droneBattery: the highest of this drone's last 3, others' flights apart", a.pctPerMin === 5 && a.vFull === 24.7);
+  check("droneBattery: one flight is enough", V.droneBattery(log, "b").pctPerMin === 8);
+  check("droneBattery: an unknown drone has none", V.droneBattery(log, "c") === null && V.droneBattery(log, null) === null);
+  check("packNotFull: 97 % of the best start", V.packNotFull(23.9, 24.7) && !V.packNotFull(24.0, 24.7) && !V.packNotFull(null, 24.7) && !V.packNotFull(20, 0));
+}
 
 // 2.5.106: the companion's warnings, newest first, and one beep per new one
 {
@@ -330,6 +322,38 @@ check("sorties: budget below one point -> null", V.splitSorties(home, field, 10,
   check("gate: phone 11 m away (by eye is fine) -> no warning", near_.ok === true && near_.warnM === undefined);
   check("gate: the phone never unblocks a restored home",
     V.homeUploadGate(H, { restored: true, confirmed: false, me: { lat: 49.5, lng: 24.0 } }).ok === false);
+}
+
+// ---- 2.5.124: what FMP drops when the pilot ends the flight, against the companion's own rule ----
+{
+  const home = { lat: 50, lng: 30 }, at = (n, e) => V.fromNE(home, [n, e]);
+  const field = (len) => { const r = []; for (let i = 0; i < 10; i++) { const a = at(150, 100 + i * 40), b = at(150 + len, 100 + i * 40); r.push(...(i % 2 ? [b, a] : [a, b])); } return r; };
+  const m = { speed: 22, takeoffAlt: 40, pctPerMin: 6.25 }, plan = (len) => V.planVioRoute(home, field(len), 22, false);
+  // 10.1-10.9 km: the companion counts 76-79 % of the pack and wants the climb; without it NOT READY, for good
+  for (const len of [920, 950, 980]) { const p = plan(len);
+    check(`field ${len} m: over 80 % of a pack, the climb and the warning stay`, V.overPack(home, p.route, m) && V.climbNeeded(p.fc) && !V.pilotEnds(home, p.route, m)); }
+  check("field over a whole pack: the pilot ends it", V.pilotEnds(home, plan(1700).route, m));
+}
+
+// ---- 2.5.124: go on after an interrupted flight, for every user: app.js's own functions, cut out of the file ----
+{
+  const app = fs.readFileSync(path.join(HERE, "web-stable", "app.js"), "utf8");
+  const cut = (name) => { const i = app.indexOf(`  function ${name}(`); return app.slice(i, app.indexOf("\n  }\n", i) + 4); };
+  const store = {}, c = { window: { VIO_MODE: V }, localStorage: { setItem: (k, v) => { store[k] = v; } }, isFinite, Math, JSON, Date: { now: () => c.t }, t: 0,
+    f: { route: Array.from({ length: 40 }, (_, i) => [50 + i / 1000, 30]), lead: 3, wpTotal: 44 } };
+  vm.createContext(c);
+  vm.runInContext(`const RESUME_KEY = "p"; let _resumeSavedAt = 0; const resumeHint = () => {}, flownLoad = () => f;
+    const resumeLoad = () => JSON.parse(store.p || "null");` + cut("resumeRemaining") + cut("missionProgressTick"), Object.assign(c, { store }));
+  const tick = (wp, lat, o) => { c.t += 5000; c.s = Object.assign({ armed: true, wp_current: wp, wp_total: 44, mode: "AUTO", lat, lon: 30 }, o); vm.runInContext("missionProgressTick(s)", c); };
+  const rem = () => vm.runInContext("resumeRemaining()", c);
+  tick(23, 50.0195); tick(23, 50.0, { mode: "RTL" });
+  let r = rem(); check("resume: cut mid-field -> from where it left AUTO", r && r.idx === 20 && r.rest.length === 21 && r.rest[0][0] === 50.0195);
+  tick(1, 50.0); check("resume: the counter back at 1 after a swap does not lose the place", rem() && rem().idx === 20);
+  tick(42, 50.0381); r = rem(); check("resume: cut on the way to the last point -> the rest of that pass", r && r.rest.length === 2 && r.rest[0][0] === 50.0381);
+  tick(42, 50.03899); check("resume: at the last point (a mission without RTL ends there) -> nothing left", rem() === null);
+  tick(43, 50.03); check("resume: past the last point -> nothing left", rem() === null);
+  tick(4, 50.0005); tick(9, 50.0055); check("resume: the finished mission flown again starts over", rem() && rem().idx === 6);
+  c.f.wpTotal = 30; check("resume: progress on another app's mission is not this one's", rem() === null);
 }
 
 console.log("\nRESULT: " + (failed ? `${failed} FAILURE(S)` : "ALL CHECKS PASSED"));

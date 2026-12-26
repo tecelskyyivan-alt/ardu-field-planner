@@ -27,6 +27,7 @@
   const CMD_PAUSE_CONTINUE = 193;   // MAV_CMD_DO_PAUSE_CONTINUE (Copter: hold on track, stay in AUTO)
   const CMD_GET_HOME = 410, CMD_DO_SET_MISSION_CURRENT = 224;
   const CMD_REQUEST_MESSAGE = 512, MSG_GPS_GLOBAL_ORIGIN = 49;   // GPS-denied: read the EKF origin
+  const MSG_AUTOPILOT_VERSION = 148;      // the FC's own unique number (uid2): whose flights the battery rate is
   const CMD_SET_MESSAGE_INTERVAL = 511;   // MAV_CMD_SET_MESSAGE_INTERVAL (a COMMAND_LONG)
   const GCS_SYS = 255, GCS_COMP = 190;
 
@@ -211,6 +212,7 @@
   function blankTlm() {
     return { connected: false, heartbeat_age: null, sysid: null, armed: null, mode: null, lat: null, lon: null,
       alt_rel: null, sats: null, fix_type: null, groundspeed: null, heading: null,
+      fc_uid: null,   // the FC's unique number, hex (sysid is 1 on most drones)
       battery_v: null, battery_pct: null, wp_current: null, wp_total: null, last_text: null,
       home_lat: null, home_lon: null,
       origin_lat: null, origin_lon: null,   // EKF origin (GPS_GLOBAL_ORIGIN) — the GPS-denied frame
@@ -270,7 +272,7 @@
       this._tlm = blankTlm();
       this._seq = 0; this._streamsOk = false; this._lastStreamReq = 0; this._lastPosTs = 0;
       this._streamReqCount = 0; this._apSeen = false; this._hbAny = false;
-      this._lastHomeReq = 0; this._lastHb = 0;
+      this._lastHomeReq = 0; this._lastUidReq = 0; this._lastHb = 0;
       this._pending = []; this._msgCounts = {}; this._hbSrc = ""; this._hbSeen = new Set();
       this._apLast = new Map(); this._otherAps = new Set();
       this._log("connect: opening link");
@@ -414,7 +416,7 @@
           const old = this._tlm;
           tl = this._tlm = Object.assign(blankTlm(), { msg_log: old.msg_log, boot_count: (old.boot_count || 0) + 1 });
           this._lastBootMs = null; this._streamsOk = false; this._streamReqCount = 0; this._lastStreamReq = 0;
-          this._lastPosTs = 0; this._lastHomeReq = 0; this._lastOriginReq = 0;
+          this._lastPosTs = 0; this._lastHomeReq = 0; this._lastOriginReq = 0; this._lastUidReq = 0;
         }
         this._hbAny = true;
         // Until an autopilot is seen, any heartbeat shows the link is up (backpack first, FC later).
@@ -451,6 +453,10 @@
             this._lastHomeReq = Date.now();
             try { this._send("COMMAND_LONG", { target_system: m.sysid, target_component: m.compid, command: CMD_GET_HOME, confirmation: 0, param1: 0, param2: 0, param3: 0, param4: 0, param5: 0, param6: 0, param7: 0 }); } catch (e) {}
           }
+          if (tl.fc_uid == null && f.autopilot === 3 && !this._busy && Date.now() - (this._lastUidReq || 0) > 8000) {
+            this._lastUidReq = Date.now();
+            try { this._send("COMMAND_LONG", { target_system: m.sysid, target_component: m.compid, command: CMD_REQUEST_MESSAGE, confirmation: 0, param1: MSG_AUTOPILOT_VERSION, param2: 0, param3: 0, param4: 0, param5: 0, param6: 0, param7: 0 }); } catch (e) {}
+          }
           // Same for the EKF origin, once a GPS-denied panel asked for it (origin_watch):
           // without GPS it is the only thing that ties the local frame to the map, and
           // ArduPilot sends it only on request.
@@ -472,6 +478,7 @@
           if (this._lastBootMs != null && f.time_boot_ms + 3000 < this._lastBootMs) {
             tl.boot_count = (tl.boot_count || 0) + 1;
             tl.origin_lat = null; tl.origin_lon = null; tl.home_lat = null; tl.home_lon = null;
+            tl.fc_uid = null;   // or another drone switched on in its place
             this._log("FC reboot detected (time_boot_ms " + this._lastBootMs + " -> " + f.time_boot_ms + ")");
           }
           this._lastBootMs = f.time_boot_ms;
@@ -502,6 +509,8 @@
         const MAG = 4;
         tl.mag_ok = (f.onboard_control_sensors_present & MAG)
           ? !!(f.onboard_control_sensors_health & MAG) : null;
+      } else if (m.name === "AUTOPILOT_VERSION") {
+        if (f.uid2.some((b) => b)) tl.fc_uid = f.uid2.map((b) => b.toString(16).padStart(2, "0")).join("");
       } else if (m.name === "HOME_POSITION") {
         tl.home_lat = f.latitude / 1e7; tl.home_lon = f.longitude / 1e7;
       } else if (m.name === "GPS_GLOBAL_ORIGIN") {
