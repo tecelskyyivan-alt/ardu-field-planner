@@ -1959,12 +1959,7 @@
       if (ss.baud && baud.querySelector('option[value="' + ss.baud + '"]')) baud.value = ss.baud;
       baud.addEventListener("change", () => sessionPatch({ baud: baud.value }));
     }
-    const mres = $("mission-resume");
-    if (mres) {
-      if (ss.resume != null) mres.checked = !!ss.resume;
-      mres.addEventListener("change", () => { sessionPatch({ resume: mres.checked }); resumeHint(); });
-      resumeHint();
-    }
+    resumeHint();
     const fol = $("mav-follow");
     if (fol) {
       if (ss.follow != null) { fol.checked = !!ss.follow; fol.dispatchEvent(new Event("change")); }
@@ -2934,7 +2929,7 @@
   let droneMissionLayer = null;   // mission downloaded FROM the drone (visual)
 
   // ---- продовження місії після заміни батареї -------------------------------
-  // Тумблер #mission-resume. Поки дрон летить, ми памʼятаємо, до якої точки він
+  // Поки дрон летить, ми памʼятаємо, до якої точки він
   // дійшов. Після заміни батареї «Старт місії» пропонує ЗАЛИТИ ЗАЛИШОК як
   // повноцінну нову місію: вона теж починається ВЕРТИКАЛЬНИМ ЗЛЬОТОМ на задану
   // висоту і лише потім іде по точках. Тобто дрон ніколи не летить по діагоналі
@@ -2946,7 +2941,6 @@
   // звичайна місія.
   const RESUME_KEY = "fmp_mission_progress";   // {wp,total,ts} — прогрес у ПОЛЬОТІ
   const FLOWN_KEY = "fmp_flown";               // {route,rtl,lead,ts} — що саме залито
-  function resumeOn() { const c = $("mission-resume"); return !!(c && c.checked); }
   function resumeLoad() { try { return JSON.parse(localStorage.getItem(RESUME_KEY) || "null"); } catch (e) { return null; } }
   function flownLoad() { try { return JSON.parse(localStorage.getItem(FLOWN_KEY) || "null"); } catch (e) { return null; } }
   // Restore "what's uploaded to the drone" on boot so mission-status + the progress overlay
@@ -3012,9 +3006,10 @@
   }
   // Залишок маршруту від збереженої точки; null — нема чого продовжувати.
   function resumeRemaining() {
-    if (!resumeOn()) return null;
     const p = resumeLoad(), f = flownLoad();
     if (!p || !f || !f.route || !f.route.length) return null;
+    // progress on a mission that is not this one (put on the drone by another app); ArduPilot's total leaves home out
+    if (p.total && f.wpTotal && Math.abs(p.total - f.wpTotal) > 1) return null;
     // f.lead already carries missionLead()+splicePre for anything saved by flownSave above
     // (this build); records from before splice_pre tracking existed were saved with the
     // same call and have no splicePre concept, so they fall back to the historical default
@@ -3042,7 +3037,7 @@
   }
   let _resumeSavedAt = 0;
   function missionProgressTick(s) {
-    if (!resumeOn() || !s || !s.armed) return;
+    if (!s || !s.armed) return;
     const wp = s.wp_current, tot = s.wp_total;
     if (wp == null || wp < 1) return;
     const now = Date.now();
@@ -3050,8 +3045,8 @@
     _resumeSavedAt = now;
     try {
       const prev = resumeLoad();
-      // прогрес не «відкочується» (ребут FC обнуляє лічильник місії)
-      if (prev && prev.total === tot && prev.wp > wp) return;
+      // прогрес не «відкочується» (ребут FC обнуляє лічильник місії); місію закінчено — це новий політ нею ж
+      if (prev && prev.total === tot && prev.wp > wp && resumeRemaining()) return;
       // Where it was while still flying the mission: the remainder starts there, so the rest of the
       // interrupted pass is not skipped. Outside AUTO (RTL home) the last AUTO position is kept.
       const inAuto = s.mode === "AUTO" && isFinite(s.lat) && isFinite(s.lon) && !(Math.abs(s.lat) < 0.01 && Math.abs(s.lon) < 0.01);
@@ -5054,9 +5049,9 @@
       try { _prevFlownRaw = localStorage.getItem(FLOWN_KEY); } catch (e) {}
       if (vioHomeForUpload()) await vioPlanReady([lastRoute]);   // VIO: its safe transit
       const upRoute = planRoute();     // in VIO mode as the crossing plan flies it
-      // VIO after a battery swap: the FC resumes by itself (mission_resume.lua), but when the companion asks for an
-      // upload (its home was not kept), the same plan goes on from where it stopped.
-      const rem = vioHomeForUpload() && routeSig(upRoute) === routeSig(flownRoute) ? resumeRemaining() : null;
+      // The same plan again after an interrupted flight: go on from where it stopped? (In VIO the FC resumes by itself,
+      // mission_resume.lua; an upload is only when the companion asks for one, its home not kept.)
+      const rem = routeSig(upRoute) === routeSig(flownRoute) ? resumeRemaining() : null;
       if (rem) {
         if (resumeAsk(rem, t("Дрон злетить на задану висоту і продовжить обробіток."))) { await resumeUploadRemainder(rem); return; }
         resumeClear();                 // the pilot chose to start the field over
@@ -6020,10 +6015,10 @@
     if (!mavConnected) { try { uid = localStorage.getItem("fmp_fc_uid"); } catch (e) {} }
     return VIO.droneBattery(flightSummaries, uid);
   }
-  // «Продовжувати місію після заміни батареї» on a field over one pack: the pilot turns back when he decides (the RTL
+  // A field over one pack: the pilot turns back when he decides (the RTL
   // switch), swaps the pack, puts the drone on «Д» and flies on by the AUTO switch (owner, 26.12). The field stays one
   // route, and its own end is not flown on this pack.
-  function vioPilotEnds(route) { return resumeOn() && VIO.overPack(vioHome, route, vioModel()); }
+  function vioPilotEnds(route) { return VIO.overPack(vioHome, route, vioModel()); }
   // The route FMP means to fly next.
   function planRoute() { return vioPlanned(lastRoute); }
   // ---- crossing fixes (2.5.107-108, ardu-gps-denied plan 3.1): the mission a VIO route flies — as built or reversed
@@ -6209,7 +6204,7 @@
     if (s && s.mag_ok === false) lines.push("⚠️ " + t("Компас нездоровий — калібруй до зльоту."));
     const plan = vioPlanFor(lastRoute), flyRoute = plan ? plan.route : lastRoute;   // as the crossing plan flies it
     vioPlanMap(plan);
-    if (resumeOn() && lastRoute && lastRoute.length > 1 && lastRoute.some((p) => VIO.overPack(vioHome, [p], vioModel()))) {
+    if (lastRoute && lastRoute.length > 1 && lastRoute.some((p) => VIO.overPack(vioHome, [p], vioModel()))) {
       lines.push("⚠️ " + t("Поле задалеко: на дорогу туди й назад не вистачить АКБ."));
     } else if (flyRoute && flyRoute.length) {
       const m = vioModel();
@@ -6260,7 +6255,6 @@
       updateMissionStatus();
     });
   });
-  if ($("mission-resume")) $("mission-resume").addEventListener("change", () => { if (vioOn()) { vioRender(); updateMissionStatus(); } });
   vioReady = true;
   setInterval(() => { if (vioOn()) vioRender(); }, 1000);
   setTimeout(vioRender, 0);

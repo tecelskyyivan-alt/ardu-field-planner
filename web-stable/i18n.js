@@ -559,7 +559,6 @@ Object.assign(window.FMP_TR, {
   "Пауза місії": "Pause the mission",
   "Пауза тримає дрон на маршруті й на висоті — продовження без ризику.":
     "Pause holds the drone on the route at altitude — resuming is safe.",
-  "Продовжувати місію після заміни батареї": "Resume the mission after a battery swap",
   "Мова / Language": "Language / Мова",
 });
 
