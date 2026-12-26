@@ -110,43 +110,12 @@ const sl17 = V.shortLegs(tilted, 17, 80);
 check("2 clipped edge passes of 9 at 17 m/s: counted short, but not mostly -> no warning (14.11)",
   near(sl17.need, 144.5, 1e-9) && sl17.passes === 9 && sl17.short === 2 && sl17.mostly === false);
 
-// ---- #60 sorties ----
-// 12 passes of 400 m, 20 m apart; budget 4 min at 10 m/s
-const field = [];
-for (let k = 0; k < 12; k++) {
-  const a = [49.501, 24 + k * dE], b = [49.501 + 400 / 111195, 24 + k * dE];
-  if (k % 2) field.push(b, a); else field.push(a, b);
-}
-const o = { speed: 10, takeoffAlt: 40 };
-const so = V.splitSorties(home, field, 240, o, 20);
-const covered = new Set();
-so.forEach((r) => { for (let i = r.from; i <= r.to; i++) covered.add(i); });
-check("sorties: more than one, every point flown, each within the budget",
-  so.length > 1 && covered.size === field.length &&
-  so.every((r) => V.missionTime(home, field.slice(r.from, r.to + 1), o).total_s <= 240));
-check("sorties cut after a pass end: each sortie has whole passes (even count, starts on a pass start)",
-  so.every((r) => (r.to - r.from + 1) % 2 === 0 && r.from % 2 === 0));
-check("sorties: one fits -> one", V.splitSorties(home, field, 1e6, o, 20).length === 1);
-// 2.5.108: the closure the crossing planner may add is in each sortie's budget (240 s: 6 sorties without, 7 with it)
-const oc = Object.assign({ closure: true }, o), soc = V.splitSorties(home, field, 240, oc, 20);
-check("sorties with the closure budget: 7 instead of 6, each fits with its closure",
-  so.length === 6 && soc.length === 7 && soc.every((r) => V.missionTime(home, field.slice(r.from, r.to + 1), oc).total_s <= 240));
+// ---- 26.12: a field over one pack is one route, the pilot turns back himself ----
 {
-  const M16ll = [[-667.7, 431.1], [-12.4, 315.6], [-24.5, 236.5], [-682.8, 352.6], [-698.0, 274.0], [-36.6, 157.4],
-    [-48.8, 78.3], [-713.2, 195.5], [-728.3, 116.9], [-60.9, -0.8]].map((ne) => V.fromNE(home, ne));
-  const a = V.missionTime(home, M16ll, { speed: 13 }), b = V.missionTime(home, M16ll, { speed: 13, closure: true });
-  check("missionTime closure: M16 +98.8 m (= the planner's closure, the reversed one has none) and one segment more",
-    near(b.path_m - a.path_m, 98.79, 0.05) && b.segments === a.segments + 1);
-  // the sorties field starts 111 m out (nothing to close over) and ends 246 m out: only the reversed mission closes
-  check("missionTime closure: the reversed direction's closure is budgeted too (+99.8 m on the sorties field)",
-    near(V.missionTime(home, field, oc).path_m - V.missionTime(home, field, o).path_m, 99.807, 0.01));
-  const nearHome = [[50, 0], [50, 100], [0, 100]].map((ne) => V.fromNE(home, ne));    // both ends within 120 m
-  check("missionTime closure: nothing to close over (a 1-point route, both ends within 120 m) -> nothing added",
-    V.missionTime(home, M16ll.slice(0, 1), { speed: 13, closure: true }).path_m === V.missionTime(home, M16ll.slice(0, 1), { speed: 13 }).path_m &&
-    V.missionTime(home, nearHome, oc).path_m === V.missionTime(home, nearHome, o).path_m);
+  const m = { speed: 10, takeoffAlt: 40, packAh: 8, ahPerMin: 1 };       // 80 % = 384 s
+  const out = (d) => [[49.5 + d / 111195, 24.0]];                        // there and back: d/5 + 91 s
+  check("overPack: 80 % of the pack is the limit", !V.overPack(home, out(1460), m) && V.overPack(home, out(1470), m));
 }
-check("sorties: budget below one point -> null", V.splitSorties(home, field, 10, o, 20) === null);
-
 
 // 2.5.106: the companion's warnings, newest first, and one beep per new one
 {

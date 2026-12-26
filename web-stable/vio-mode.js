@@ -125,9 +125,7 @@
     return v <= 13 ? v / 2.5 + 1 : 6.2 + (v - 13) * (13.65 - 6.2) / (22 - 13);
   }
   // home -> route… -> home, VIO profile: climb at 2.5 m/s, holds 5 + 25 s, ~35 s LAND.
-  // Returns {total_s, path_m, segments}. o: {speed, takeoffAlt, holdStart, holdEnd, landS, climb, closure}.
-  // closure (2.5.108, the sortie split): budget the closure the crossing planner may add — the longer of the two
-  // directions' last -> closure point -> home over last -> home, one segment more.
+  // Returns {total_s, path_m, segments}. o: {speed, takeoffAlt, holdStart, holdEnd, landS, climb}.
   function missionTime(home, route, o) {
     const v = Math.max(+(o && o.speed) || 0, 0.5);
     const climb = (o && o.climb) || 2.5;
@@ -136,15 +134,6 @@
     for (let i = 1; i < pts.length; i++) {
       const d = haversineM(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]);
       if (d > 0.5) { path += d; segs++; }
-    }
-    if (o && o.closure && route && route.length > 1) {
-      const f = toNE(home, route[0][0], route[0][1]), l = toNE(home, route[route.length - 1][0], route[route.length - 1][1]);
-      let extra = 0;
-      for (const [a, b] of [[f, l], [l, f]]) {
-        const cp = closurePoint(a, b);
-        if (cp) extra = Math.max(extra, Math.hypot(b[0] - cp[0], b[1] - cp[1]) + CLOSURE_M - Math.hypot(b[0], b[1]));
-      }
-      if (extra > 0) { path += extra; segs++; }
     }
     const hold = ((o && o.holdStart != null) ? o.holdStart : 5) + ((o && o.holdEnd != null) ? o.holdEnd : 25);
     const total = path / v + segs * segPenaltyS(v) + ((o && o.takeoffAlt) || 0) / climb + hold +
@@ -176,30 +165,9 @@
     return { need, passes, short, mostly: passes > 0 && 2 * short > passes };
   }
 
-  // ---- sorties (FMP #60, owner 02.11): a field over the pack budget is split by legs;
-  // each sortie = home → a run of the route → home (the VIO profile), within budgetS by
-  // missionTime. Cuts go after a pass end (the next segment is a connector, ≤ 1.5 ×
-  // spacing) so the next sortie starts on the next pass; if no connector fits, the cut
-  // lands mid-pass and the next sortie starts on that same point (nothing is skipped).
-  // Returns [{from, to}] index ranges into route (inclusive), or null if one point alone
-  // does not fit.
-  function splitSorties(home, route, budgetS, o, spacing) {
-    const n = (route || []).length, out = [];
-    const minPass = 1.5 * (spacing || 0);
-    const seg = (i) => haversineM(route[i][0], route[i][1], route[i + 1][0], route[i + 1][1]);
-    let from = 0;
-    while (from < n) {
-      let to = from;
-      if (missionTime(home, route.slice(from, from + 1), o).total_s > budgetS) return null;
-      while (to + 1 < n && missionTime(home, route.slice(from, to + 2), o).total_s <= budgetS) to++;
-      if (to === n - 1) { out.push({ from, to }); break; }
-      let cut = -1;
-      for (let j = to; j > from; j--) if (seg(j) <= minPass) { cut = j; break; }
-      if (cut >= 0) { out.push({ from, to: cut }); from = cut + 1; }
-      else { out.push({ from, to }); from = to; if (to === out[out.length - 1].from) return null; }
-    }
-    return out;
-  }
+  // More than PACK_BUDGET of one pack (owner, 02.11: 80 %), m: missionTime's o + {packAh, ahPerMin}.
+  const PACK_BUDGET = 0.8;
+  function overPack(home, route, m) { return missionTime(home, route, m).total_s > PACK_BUDGET * m.packAh / m.ahPerMin * 60; }
 
   // vio.args lines for the companion: one argument per line (#97).
   function originArgs(home) {
@@ -418,7 +386,7 @@
     return c && clearOfHome([last, c.cp]) ? c.cp : null;
   }
 
-  // The VIO mission FMP flies for `route` (the whole field or one sortie): as built or reversed — so the transit from
+  // The VIO mission FMP flies for `route`: as built or reversed — so the transit from
   // home crosses the legs — each open or closed over the transit. Chosen by the forecast: the lowest error at the end
   // plus the worst on the way (the home fix and the field both count: a reversal can keep the end and double the
   // error mid-field, M16 20 -> 40 m); a near tie (0.5 m) goes to the simpler one — reversing is free, closing costs
@@ -510,7 +478,7 @@
   global.VIO_MODE = { fenceUploadWanted, haversineM, homeUploadGate, HOME_PHONE_WARN_M, bearingDeg, compass8, relativeDeg, sideWord, nearestOnRing,
     routeSpan, reachM, driftWithin, originArgs, parseLatLon, VIO_FAMILY, VIO_ALARM, vioWarnings, vioAlertDue,
     MEASURED, measuredShare, measuredMaxPath, measuredReachM, segPenaltyS, missionTime, energy,
-    legNeedM, shortLegs, splitSorties,
+    legNeedM, shortLegs, overPack,
     AIRCRAFT_DRIFT, FORECAST_GATE_M, CLIMB_GATE_M, climbNeeded, CLOSURE_M, toNE, fromNE, planError, routeFixes,
     forecastNE, crossingForecast,
     closurePoint, closureOn, closureOnPath, clearOfHome, planVioRoute, segmentHitsRing,
