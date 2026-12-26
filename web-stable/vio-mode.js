@@ -165,9 +165,31 @@
     return { need, passes, short, mostly: passes > 0 && 2 * short > passes };
   }
 
-  // More than PACK_BUDGET of one pack (owner, 02.11: 80 %), m: missionTime's o + {packAh, ahPerMin}.
+  // Packs a route takes at PACK_BUDGET of each (owner, 02.11: 80 %), m: missionTime's o + {pctPerMin}.
   const PACK_BUDGET = 0.8;
-  function overPack(home, route, m) { return missionTime(home, route, m).total_s > PACK_BUDGET * m.packAh / m.ahPerMin * 60; }
+  function packs(home, route, m) { return missionTime(home, route, m).total_s / 60 * m.pctPerMin / (100 * PACK_BUDGET); }
+  function overPack(home, route, m) { return packs(home, route, m) > 1; }
+
+  // What one logged flight says of the battery, from its ~1 Hz samples {t ms, bp %, bv V}; null = nothing. Under 5 min
+  // the rate reads low (the first 5 min: a median 0.94 of the whole flight's, 11 FC logs 05.11-25.12). A percent that
+  // rose is a pack swapped with the link down: the FC counts from 99 % at every power-up.
+  const FLIGHT_MIN_S = 300;
+  function flightBattery(samples) {
+    const s = (samples || []).filter((p) => p.bp != null);
+    if (s.length < 2) return null;
+    const a = s[0], b = s[s.length - 1], sec = (b.t - a.t) / 1000, used = a.bp - b.bp;
+    if (sec < FLIGHT_MIN_S || used <= 0 || s.some((p, i) => i && p.bp > s[i - 1].bp)) return null;
+    return { pct_per_min: used / sec * 60, v_start: a.bv };
+  }
+  // The drone's own last 3 such flights (oldest first in `flights`): the highest rate and start voltage; null = none.
+  // On those logs the highest of 3 is at most 15 % under the next flight's rate.
+  function droneBattery(flights, uid) {
+    const l = uid ? flights.filter((f) => f.fc_uid === uid && f.battery).slice(-3).map((f) => f.battery) : [];
+    return l.length ? { pctPerMin: Math.max(...l.map((b) => b.pct_per_min)), vFull: Math.max(...l.map((b) => b.v_start || 0)) } : null;
+  }
+  // Not a full pack, by the voltage: the FC's percent cannot tell. Those logs started at 97.9 % of the best start or
+  // more with a full pack, at 95.9 % or less with a used one.
+  function packNotFull(v, vFull) { return v != null && v < 0.97 * vFull; }
 
   // vio.args lines for the companion: one argument per line (#97).
   function originArgs(home) {
@@ -478,7 +500,7 @@
   global.VIO_MODE = { fenceUploadWanted, haversineM, homeUploadGate, HOME_PHONE_WARN_M, bearingDeg, compass8, relativeDeg, sideWord, nearestOnRing,
     routeSpan, reachM, driftWithin, originArgs, parseLatLon, VIO_FAMILY, VIO_ALARM, vioWarnings, vioAlertDue,
     MEASURED, measuredShare, measuredMaxPath, measuredReachM, segPenaltyS, missionTime, energy,
-    legNeedM, shortLegs, overPack,
+    legNeedM, shortLegs, overPack, packs, flightBattery, droneBattery, packNotFull,
     AIRCRAFT_DRIFT, FORECAST_GATE_M, CLIMB_GATE_M, climbNeeded, CLOSURE_M, toNE, fromNE, planError, routeFixes,
     forecastNE, crossingForecast,
     closurePoint, closureOn, closureOnPath, clearOfHome, planVioRoute, segmentHitsRing,

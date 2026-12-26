@@ -257,6 +257,32 @@ for (const watch of [false, true]) {
   link.disconnect(); clearInterval(hb);
 }
 
+console.log("\n== the FC's unique number (AUTOPILOT_VERSION uid2): whose flights the battery rate is ==");
+for (const autopilot of [3, 0]) {
+  const veh = MAVLINK.createParser();
+  let asked = 0, boot = 100000, uid2 = [0x3a, 0, 0x2b, ...Array(9).fill(7), ...Array(6).fill(0)];
+  const t = { ondata: null, close() {} };
+  const send = (name, fields) => { const b = MAVLINK.encode(name, fields, { sys: 1, comp: 1, seq: 0 }); if (t.ondata) t.ondata(b); };
+  t.write = (bytes) => {
+    for (const m of veh.push(bytes))
+      if (m.name === "COMMAND_LONG" && m.fields.command === 512 && m.fields.param1 === 148) { asked++; send("AUTOPILOT_VERSION", { uid2 }); }
+  };
+  const hb = setInterval(() => {
+    send("HEARTBEAT", { type: 2, autopilot, base_mode: 0, custom_mode: 4, system_status: 3, mavlink_version: 3 });
+    send("GLOBAL_POSITION_INT", { time_boot_ms: boot += 100, lat: 494900000, lon: 240100000, relative_alt: 0, hdg: 0 });
+  }, 100);
+  const link = new MAV_LINK.MavLink();
+  await link.connect(t);
+  await sleep(500);
+  if (autopilot === 3) {
+    check("[uid] asked once, read as hex", asked === 1 && link.status().fc_uid === "3a002b" + "07".repeat(9) + "00".repeat(6));
+    uid2 = [1, ...Array(17).fill(0)]; boot = 0; link._lastUidReq = 0;
+    await sleep(500);
+    check("[uid] another drone after a power-up: asked again", asked === 2 && link.status().fc_uid === "01" + "00".repeat(17));
+  } else check("[uid] INAV is not asked", asked === 0 && link.status().fc_uid === null);
+  link.disconnect(); clearInterval(hb);
+}
+
 console.log("\n== GPS-denied: setOrigin writes home, read-back is the verdict ==");
 for (const held of [null, [495300000, 240100000]]) {
   const veh = MAVLINK.createParser();

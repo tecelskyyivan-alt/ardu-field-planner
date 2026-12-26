@@ -112,9 +112,34 @@ check("2 clipped edge passes of 9 at 17 m/s: counted short, but not mostly -> no
 
 // ---- 26.12: a field over one pack is one route, the pilot turns back himself ----
 {
-  const m = { speed: 10, takeoffAlt: 40, packAh: 8, ahPerMin: 1 };       // 80 % = 384 s
+  const m = { speed: 10, takeoffAlt: 40, pctPerMin: 12.5 };              // 80 % = 384 s
   const out = (d) => [[49.5 + d / 111195, 24.0]];                        // there and back: d/5 + 91 s
   check("overPack: 80 % of the pack is the limit", !V.overPack(home, out(1460), m) && V.overPack(home, out(1470), m));
+}
+
+// ---- 26.12: the battery rate is the drone's own, from its logged flights ----
+{
+  // a flight of `min` minutes, from `bp` % at `rate` %/min, 1 Hz, whole percents as the FC sends them
+  const fly = (min, rate, bp = 99, bv = 24.6) => Array.from({ length: min * 60 + 1 }, (_, i) =>
+    ({ t: i * 1000, bp: Math.floor(bp - rate * i / 60), bv: bv - i / 600 }));
+  const b = V.flightBattery(fly(10, 5));
+  check("flightBattery: %/min and the start voltage", near(b.pct_per_min, 5, 0.11) && b.v_start === 24.6);
+  check("flightBattery: a part-used pack counts the same", near(V.flightBattery(fly(8, 5, 66)).pct_per_min, 5, 0.13));
+  check("flightBattery: under 5 min says nothing", V.flightBattery(fly(4, 5)) === null);
+  check("flightBattery: a pack swapped with the link down says nothing",
+    V.flightBattery(fly(6, 5).concat(fly(6, 1, 60).map((p) => ({ ...p, t: p.t + 400000 })))) !== null &&
+    V.flightBattery(fly(6, 5).concat(fly(6, 5, 90).map((p) => ({ ...p, t: p.t + 400000 })))) === null);
+  check("flightBattery: no battery sensor, or no flight, says nothing",
+    V.flightBattery(fly(10, 5).map((p) => ({ ...p, bp: null }))) === null && V.flightBattery(fly(10, 0)) === null &&
+    V.flightBattery([]) === null && V.flightBattery(undefined) === null);
+
+  const rec = (uid, r, v) => ({ fc_uid: uid, battery: r ? { pct_per_min: r, v_start: v } : null });
+  const log = [rec("a", 9, 26), rec("a", 4, 24.4), rec("b", 8, 16.8), rec("a", 5, 24.7), rec(null, 7, 25), rec("a", null), rec("a", 3, 24.5)];
+  const a = V.droneBattery(log, "a");
+  check("droneBattery: the highest of this drone's last 3, others' flights apart", a.pctPerMin === 5 && a.vFull === 24.7);
+  check("droneBattery: one flight is enough", V.droneBattery(log, "b").pctPerMin === 8);
+  check("droneBattery: an unknown drone has none", V.droneBattery(log, "c") === null && V.droneBattery(log, null) === null);
+  check("packNotFull: 97 % of the best start", V.packNotFull(23.9, 24.7) && !V.packNotFull(24.0, 24.7) && !V.packNotFull(null, 24.7) && !V.packNotFull(20, 0));
 }
 
 // 2.5.106: the companion's warnings, newest first, and one beep per new one

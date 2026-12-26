@@ -4091,6 +4091,7 @@
     if (!s || !s.ok) return;
     lastStatus = s;
     if (s && s.vehicle_type === 1) { try { localStorage.setItem("fmp_is_plane", "1"); } catch (e) {} }
+    if (s.fc_uid) { try { localStorage.setItem("fmp_fc_uid", s.fc_uid); } catch (e) {} }
     missionProgressTick(s);      // резюме після заміни батареї: памʼятаємо точку
     // FC rebooted while connected: its mission may no longer be ours — re-verify (#58).
     if (s.boot_count != null) {
@@ -4349,7 +4350,7 @@
     } catch (e) { return false; }
   }
   const flogSummary = (r) => ({ started_at: r.started_at, planned: r.planned || null,
-    actual: r.actual || null, partial: !!r.partial });
+    actual: r.actual || null, partial: !!r.partial, fc_uid: r.fc_uid || null, battery: r.battery || null });
   const FLOG_MAX_FLIGHTS = 300;
   async function flogTrim(cap) {
     try {
@@ -4455,7 +4456,7 @@
     _flightRecPersistTs = now;
     try {
       localStorage.setItem(FLIGHTREC_KEY, JSON.stringify({
-        started_at: flightRec.started_at, planned: flightRec.planned, work: flightRec.work,
+        started_at: flightRec.started_at, planned: flightRec.planned, work: flightRec.work, fc_uid: flightRec.fc_uid,
         // Keep the WHOLE track for realistic flights (1 h @ ~1 Hz) — a tail-cap would truncate the
         // early track while actual_duration still uses started_at → understated distance/covered/speed.
         bp_start: flightRec.bp_start, samples: flightRec.samples.slice(-3600),
@@ -4494,12 +4495,13 @@
         flightRec = { started_at: Date.now(),
           planned: lastBuildStats ? Object.assign({}, lastBuildStats) : null,
           work: lastWorkContext ? Object.assign({}, lastWorkContext) : null,
-          bp_start: (s.battery_pct != null ? s.battery_pct : null),
+          bp_start: (s.battery_pct != null ? s.battery_pct : null), fc_uid: s.fc_uid || null,
           samples: [], sawComplete: false, wp_reached: 0, wp_total: s.wp_total || 0, _last: 0 };
         appLog("flightlog: recording started (AUTO armed)");
       }
       return;
     }
+    if (!flightRec.fc_uid) flightRec.fc_uid = s.fc_uid || null;   // answered after take-off
     const now = Date.now();
     if (now - flightRec._last > 900) {                 // ~1 Hz
       flightRec._last = now;
@@ -4546,6 +4548,7 @@
     const avg_speed_ms = actual_duration > 0 ? (trackDist / actual_duration) : null;
     const rec = {
       started_at: fr.started_at, ended_at: last.t, planned: fr.planned,
+      fc_uid: fr.fc_uid || null, battery: window.VIO_MODE.flightBattery(fr.samples),
       actual: { duration_s: Math.round(actual_duration),
         battery_used_pct: (battery_used != null ? Math.round(battery_used) : null),
         distance_m: Math.round(trackDist),
@@ -4584,7 +4587,7 @@
     if (!ok) { try { lpSave(name, upd); } catch (e) {} }          // mirror the localStorage fallback used elsewhere
   }
   function flightRecAbort() { if (flightRec) flightRecFinalize(lastStatus, true); }
-  loadFlightSummaries();          // warm the in-memory cache on startup
+  loadFlightSummaries().then(() => vioRender());   // warm the in-memory cache on startup; the VIO panel reads it
 
   // Share a file if the platform supports it, else trigger a download. Reused by
   // the flight-log JSON, the work-records CSV, and the KML contour export.
@@ -6008,8 +6011,14 @@
   function vioModel() {
     return { speed: Math.max(parseFloat($("speed").value) || 0, 0.5),
       takeoffAlt: Math.max(parseFloat($("alt").value) || 0, 2),
-      packAh: 8.0, ahPerMin: 0.5 };   // 25.12: 9.24 km at 22 m/s took 5.0 Ah in 692 s of this model (0.43); 0.71 was the
-    // FC's ~2x over-read
+      // This drone's last flights; before its first one 0.5 Ah/min of an 8 Ah pack (25.12: 9.24 km at 22 m/s took 5.0 Ah).
+      pctPerMin: (vioBattery() || { pctPerMin: 6.25 }).pctPerMin };
+  }
+  // The drone on the link; with no link, the last one seen (a field is planned at home).
+  function vioBattery() {
+    let uid = lastStatus && lastStatus.fc_uid;
+    if (!mavConnected) { try { uid = localStorage.getItem("fmp_fc_uid"); } catch (e) {} }
+    return VIO.droneBattery(flightSummaries, uid);
   }
   // «Продовжувати місію після заміни батареї» on a field over one pack: the pilot turns back when he decides (the RTL
   // switch), swaps the pack, puts the drone on «Д» and flies on by the AUTO switch (owner, 26.12). The field stays one
@@ -6194,6 +6203,9 @@
       if (!vioLine) vioLine = L.polyline(pts, { color: "#1e88e5", weight: 2, dashArray: "4 6" }).addTo(map);
       else vioLine.setLatLngs(pts);
     } else if (vioLine) { map.removeLayer(vioLine); vioLine = null; }
+    const batt = vioBattery();
+    if (mavConnected && s && s.armed === false && batt && VIO.packNotFull(s.battery_v, batt.vFull))
+      lines.push("⚠️ " + tf(t("Батарея неповна: {0} В, а останні польоти починались із {1} В."), s.battery_v, batt.vFull));
     if (s && s.mag_ok === false) lines.push("⚠️ " + t("Компас нездоровий — калібруй до зльоту."));
     const plan = vioPlanFor(lastRoute), flyRoute = plan ? plan.route : lastRoute;   // as the crossing plan flies it
     vioPlanMap(plan);
@@ -6204,7 +6216,8 @@
       // No time / battery share / fix forecast here: the pack is a built-in assumption, not the pilot's
       // data, and the lines were in the way (owner, 12.11).
       const pilotEnds = vioPilotEnds(flyRoute);
-      if (pilotEnds) lines.push("✅ " + t("Поле на кілька батарей: повертай сам тумблером RTL, після заміни постав на «Д» і вмикай AUTO."));
+      if (pilotEnds) lines.push("✅ " + tf(t("Батарей на поле: ~{0} ({1} % за хвилину, {2}). Повертай сам тумблером RTL, після заміни постав на «Д» і вмикай AUTO."),
+        Math.ceil(VIO.packs(vioHome, flyRoute, m)), m.pctPerMin.toFixed(1), vioBattery() ? t("за останніми польотами") : t("польотів цього дрона ще нема")));
       if (plan) {
         const fc = plan.fc;
         if (!pilotEnds && fc.end_m > VIO.FORECAST_GATE_M)
