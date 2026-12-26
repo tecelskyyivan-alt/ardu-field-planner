@@ -3018,7 +3018,7 @@
     const idx = Math.max(0, (p.wp | 0) - lead);
     if (idx < 1) return null;                       // майже нічого не пролетів
     let rest = f.route.slice(idx);                  // порожньо — останню точку пройдено
-    if (rest.length && p.pos && isFinite(p.pos[0]) && isFinite(p.pos[1])) rest = [[p.pos[0], p.pos[1]]].concat(rest);
+    if (p.pos && isFinite(p.pos[0]) && isFinite(p.pos[1])) rest = [[p.pos[0], p.pos[1]]].concat(rest);
     // On the way to the last point the rest is from here to it; without RTL a finished mission stays there, on that point.
     if (rest.length < 2 || (rest.length === 2 && window.VIO_MODE.haversineM(rest[0][0], rest[0][1], rest[1][0], rest[1][1]) < 10)) return null;
     return { rest: rest, idx: idx, total: f.route.length, wp: p.wp };
